@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -332,18 +333,28 @@ class DocumentTests(SongModelCase):
 
 
 class FakeBridge:
-    """The parts of `bridge` that song_entry uses: a normalize hook, argument parsing and main."""
+    """The parts of `bridge` that song_entry uses: input preparation, a normalize hook, argument
+    parsing and main."""
 
-    def __init__(self, pages: list[Path], status: int = 0, normalize=normalize_musicxml) -> None:
+    def __init__(self, pages: list[Path], status: int = 0, normalize=normalize_musicxml,
+                 images: list[Path] | None = None) -> None:
         self.pages = pages
         self.status = status
         self.normalize_musicxml = normalize
+        self.images = images or []
+        self.prepared: list[bytes] = []
 
     @staticmethod
     def parse_arguments(arguments):
         return SimpleNamespace(input_path=Path(arguments[-1]))
 
+    @contextlib.contextmanager
+    def prepare_homr_inputs(self, input_path: Path):
+        yield self.images
+
     def main(self, arguments) -> int:
+        with self.prepare_homr_inputs(Path(arguments[-1])) as images:
+            self.prepared = [image.read_bytes() for image in images]
         for path in self.pages:
             self.normalize_musicxml(path)
         print(json.dumps({"schema_version": 2}))
@@ -395,6 +406,76 @@ class SongEntryTests(SongModelCase):
         self.assertTrue((self.directory / "package" / "pages" / "page-0001.musicxml").is_file())
         self.assertFalse((self.directory / "package" / "derived").exists())
         self.assertIn("interpretation_error", errors)
+
+
+class PageFitTests(SongModelCase):
+    def image(self, name: str, width: int, height: int) -> Path:
+        import cv2
+        import numpy
+
+        pixels = numpy.full((height, width, 3), 255, numpy.uint8)
+        pixels[height // 4: height // 2, width // 4: width // 2] = 0
+        path = self.directory / name
+        written, encoded = cv2.imencode(path.suffix, pixels)
+        self.assertTrue(written)
+        encoded.tofile(path)
+        return path
+
+    def size(self, path: Path) -> tuple[int, int]:
+        import cv2
+        import numpy
+
+        height, width = cv2.imdecode(numpy.fromfile(path, numpy.uint8), cv2.IMREAD_UNCHANGED).shape[:2]
+        return width, height
+
+    def limit(self, pixels: int) -> None:
+        original = song_entry.MAX_PAGE_PIXELS
+        song_entry.MAX_PAGE_PIXELS = pixels
+        self.addCleanup(setattr, song_entry, "MAX_PAGE_PIXELS", original)
+
+    def test_a_page_within_the_limit_is_left_byte_for_byte(self) -> None:
+        self.limit(200 * 300)
+        page = self.image("page-0001.png", 200, 300)
+        before = page.read_bytes()
+        self.assertIsNone(song_entry.fit_page(page))
+        self.assertEqual(page.read_bytes(), before)
+
+    def test_an_oversized_page_is_scaled_within_the_limit_keeping_its_shape(self) -> None:
+        self.limit(10_000)
+        page = self.image("page-0001.png", 500, 707)
+        fitted = song_entry.fit_page(page)
+        self.assertEqual(fitted[0], (500, 707))
+        width, height = self.size(page)
+        self.assertEqual((width, height), fitted[1])
+        self.assertLessEqual(width * height, 10_000)
+        self.assertAlmostEqual(height / width, 707 / 500, places=1)
+
+    def test_an_unreadable_page_is_left_for_homr_to_report(self) -> None:
+        page = self.write("page-0001.png", "not an image")
+        self.assertIsNone(song_entry.fit_page(page))
+        self.assertEqual(page.read_text(encoding="utf-8"), "not an image")
+
+    def test_a_run_fits_the_pages_before_recognition(self) -> None:
+        self.limit(10_000)
+        small = self.image("page-0001.png", 80, 100)
+        large = self.image("page-0002.png", 400, 566)
+        small_bytes = small.read_bytes()
+        bridge = FakeBridge([self.write("p1.musicxml", LOST_BACKUP_PAGE)], images=[small, large])
+        errors = io.StringIO()
+        original = sys.stderr
+        sys.stderr = errors
+        try:
+            status = song_entry.run(["--song-output", str(self.directory / "package"), "--engine", "homr480",
+                                     str(self.write("song.pdf", "%PDF-1.4 stand-in"))], bridge)
+        finally:
+            sys.stderr = original
+        self.assertEqual(status, 0)
+        self.assertEqual(bridge.prepared[0], small_bytes)
+        width, height = self.size(large)
+        self.assertLessEqual(width * height, 10_000)
+        self.assertEqual(bridge.prepared[1], large.read_bytes())
+        self.assertIn("Page 2 is 400x566 pixels; scaled to", errors.getvalue())
+        self.assertNotIn("Page 1 is", errors.getvalue())
 
 
 class PinTests(unittest.TestCase):

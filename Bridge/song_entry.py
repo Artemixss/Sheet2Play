@@ -20,25 +20,34 @@ absent. Packaging never changes the conversion's outcome: a failure is reported 
 `SHEET2PLAY_SONG_ERROR:` with the bridge's exit status unchanged. A package whose interpretation
 failed keeps its pages, so it can be interpreted again without OMR. `--timing-correction` applies
 the shipped timing fix both to the stdout JSON and to the interpretation.
+
+For the HOMR engines it also scales down any page image larger than `MAX_PAGE_PIXELS` before
+recognition. The pinned renderer draws every PDF page at 300 DPI, so a page box far larger than
+paper (one Animenz PDF is 41x58 inches) becomes a 217-megapixel image, and HOMR's autocrop runs
+out of memory indexing it. Pages at or below the limit reach HOMR byte for byte as before.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Iterator, Sequence
 
 import timing_correction
 
 SONG_PREFIX = "SHEET2PLAY_SONG:"
 SONG_ERROR_PREFIX = "SHEET2PLAY_SONG_ERROR:"
 PACKAGE_SCHEMA_VERSION = 1
+# Above A3 at 300 DPI (17.4 megapixels), so no standard sheet size is ever scaled.
+MAX_PAGE_PIXELS = 20_000_000
 
 
 def split_arguments(arguments: Sequence[str]) -> tuple[Path, bool, list[str]]:
@@ -89,6 +98,48 @@ def install_capture(bridge: Any, directory: Path, captured: list[Path], problems
         return normalize(path, *args, **kwargs)
 
     bridge.normalize_musicxml = normalize_and_keep
+
+
+def fit_page(path: Path) -> tuple[tuple[int, int], tuple[int, int]] | None:
+    """Scale an oversized page image down in place to `MAX_PAGE_PIXELS`.
+
+    Returns the old and new (width, height), or None when the page was left untouched. An
+    unreadable image is left for HOMR to report, as it would have been.
+    """
+    import cv2
+    import numpy
+
+    image = cv2.imdecode(numpy.fromfile(path, numpy.uint8), cv2.IMREAD_UNCHANGED)
+    if image is None:
+        return None
+    height, width = image.shape[:2]
+    if width * height <= MAX_PAGE_PIXELS:
+        return None
+    scale = math.sqrt(MAX_PAGE_PIXELS / (width * height))
+    size = (max(1, int(width * scale)), max(1, int(height * scale)))
+    written, encoded = cv2.imencode(path.suffix, cv2.resize(image, size, interpolation=cv2.INTER_AREA))
+    if not written:
+        raise OSError(f"could not encode the scaled page {path.name}")
+    encoded.tofile(path)
+    return (width, height), size
+
+
+def install_page_fit(bridge: Any) -> None:
+    """Fit every page the bridge prepares for HOMR, rendered PDF pages and image inputs alike."""
+    prepare = bridge.prepare_homr_inputs
+
+    @contextmanager
+    def prepare_and_fit(input_path: Path) -> Iterator[list[Path]]:
+        with prepare(input_path) as pages:
+            for number, page in enumerate(pages, 1):
+                fitted = fit_page(page)
+                if fitted is not None:
+                    (width, height), (new_width, new_height) = fitted
+                    sys.stderr.write(f"Page {number} is {width}x{height} pixels; scaled to "
+                                     f"{new_width}x{new_height} for HOMR\n")
+            yield pages
+
+    bridge.prepare_homr_inputs = prepare_and_fit
 
 
 def _sha256(path: Path) -> str:
@@ -148,6 +199,7 @@ def run(arguments: Sequence[str], bridge: Any) -> int:
     problems: list[str] = []
     if engine in timing_correction.HOMR_ENGINES:
         install_capture(bridge, staging / "pages", captured, problems)
+        install_page_fit(bridge)
         if timing:
             timing_correction.install(bridge)
     status = bridge.main(bridge_arguments)
