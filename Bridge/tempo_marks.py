@@ -10,9 +10,10 @@ The reading is the OCR reader of `Research/omr/tempo_read.py` as frozen in Phase
 found 96.3% of marks and invented none (`Research/omr/reports/song-tempo/phase2/REPORT.md`). The
 layout, OCR strip, beat-unit and bar functions below are copied from it unchanged, so that
 measurement holds; `Research/omr/tests/test_tempo_marks.py` checks they still match. The OCR
-cache the research runs kept on disk is left out, and one thing is added: a page on which the
+cache the research runs kept on disk is left out, and two things are added: a page on which the
 frozen layout finds no staff, as with light grey staff lines, is read again with lighter ink
-counted (see `read_pdf`).
+counted (see `read_pdf`); and an eighth read from a note whose stem is wider than the frozen flag
+test allows for is checked again past the whole stem (see `flag_past_stem`).
 
 Not part of any recognition or interpretation key, and no pinned file imports it. The app runs it
 once per source PDF, after a conversion or from the panel, and keeps the result by the PDF's hash.
@@ -478,6 +479,64 @@ def _distribution_version(name: str) -> str | None:
         return None
 
 
+def note_glyph(dark: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray | None:
+    """The note glyph left of "=", found exactly as `classify_unit` finds it."""
+    import cv2
+
+    left, top, right, bottom = box
+    pad = max(4, (bottom - top) // 3)
+    region = dark[max(0, top - pad):bottom + pad, max(0, left - pad):right + pad].astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(region, connectivity=8)
+    parts = [tuple(stats[index][:5]) for index in range(1, count)]
+    line_height = bottom - top
+    bars = [part for part in parts if part[2] > 2.2 * part[3] and part[3] <= 0.2 * line_height and part[2] < line_height]
+    equals = None
+    for upper in bars:
+        for lower in bars:
+            if lower is upper:
+                continue
+            if abs(upper[0] - lower[0]) <= 3 and abs(upper[2] - lower[2]) <= 3 and 0 < lower[1] - upper[1] <= 0.5 * line_height:
+                if equals is None or upper[0] < equals[0]:
+                    equals = upper
+    if equals is None:
+        return None
+    before = [part for part in parts if part[0] + part[2] <= equals[0] and part[0] + part[2] > equals[0] - 2.2 * line_height]
+    tall = [part for part in before if part[3] >= 0.55 * line_height]
+    if not tall:
+        return None
+    x, y, w, h, _ = max(tall, key=lambda part: part[0] + part[2])
+    return region[y:y + h, x:x + w]
+
+
+def flag_past_stem(glyph: np.ndarray) -> bool:
+    """
+    Whether a flag leaves the stem's top. The frozen test looks for one from three pixels right of
+    the stem's darkest column, which is still stem when the stem is wider than that: a large or bold
+    quarter (five pixels in "Avid", fourteen in "Blue Bird") then reads as an eighth and plays at half
+    speed. Here the stem is every column nearly as dark as the darkest, and the flag must lie past all
+    of them. On every eighth the frozen reader read right in the measured sets and the library, the
+    flag still shows.
+    """
+    columns = glyph.sum(axis=0)
+    stem_end = int(np.flatnonzero(columns >= 0.8 * columns.max()).max())
+    flag = glyph[: int(0.45 * glyph.shape[0]), stem_end + 1:]
+    return bool(flag.size > 0 and flag.mean() > 0.12)
+
+
+# What an eighth becomes when its flag turns out to be the stem.
+UNFLAGGED = {"eighth": "quarter", "eighth+dot": "dotted_quarter"}
+
+
+def check_eighths(detections: list[Detection], dark: np.ndarray) -> None:
+    """Reads a quarter again where the frozen reader took a wide stem for an eighth's flag."""
+    for detection in detections:
+        if detection.unit_source != "glyph" or detection.unit not in UNFLAGGED:
+            continue
+        glyph = note_glyph(dark, detection.box)
+        if glyph is not None and not flag_past_stem(glyph):
+            detection.unit, detection.unit_source = UNFLAGGED[detection.unit], "glyph:wide_stem"
+
+
 def read_pdf(pdf: Path, progress: Any = None) -> dict[str, Any]:
     """Every mark in the PDF, with the identity it was read under."""
     started = time.perf_counter()
@@ -495,9 +554,12 @@ def read_pdf(pdf: Path, progress: Any = None) -> dict[str, Any]:
             # read again with everything darker than LIGHT_INK made black. No page of the
             # measured sets lacked staves, so this never changes a measured result; 27 pages of 3
             # library PDFs need it (Research/omr/reports/song-tempo/phase3/REPORT.md).
-            found, systems = read_page_ocr(reader, np.where(gray < LIGHT_INK, 0, 255).astype(np.uint8), page)
+            light = np.where(gray < LIGHT_INK, 0, 255).astype(np.uint8)
+            found, systems = read_page_ocr(reader, light, page)
             if systems:
                 light_pages.append(page)
+                gray = light
+        check_eighths(found, gray < 128)
         detections.extend(found)
         pages.append(systems)
         if progress is not None:
