@@ -12,8 +12,9 @@ layout, OCR strip, beat-unit and bar functions below are copied from it unchange
 measurement holds; `Research/omr/tests/test_tempo_marks.py` checks they still match. The OCR
 cache the research runs kept on disk is left out, and two things are added: a page on which the
 frozen layout finds no staff, as with light grey staff lines, is read again with lighter ink
-counted (see `read_pdf`); and an eighth read from a note whose stem is wider than the frozen flag
-test allows for is checked again past the whole stem (see `flag_past_stem`).
+counted (see `read_pdf`); and the beat unit is read again where the frozen reader is known to
+misread it, a note too short for it to count and a stem too wide for its flag test (see
+`check_units`).
 
 Not part of any recognition or interpretation key, and no pinned file imports it. The app runs it
 once per source PDF, after a conversion or from the panel, and keeps the result by the PDF's hash.
@@ -479,15 +480,25 @@ def _distribution_version(name: str) -> str | None:
         return None
 
 
-def note_glyph(dark: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray | None:
-    """The note glyph left of "=", found exactly as `classify_unit` finds it."""
+@dataclass
+class MarkParts:
+    """The ink around a mark's "=", cut into parts as `classify_unit` cuts it."""
+    region: np.ndarray
+    before: list[tuple[int, int, int, int, int]]
+    note: tuple[int, int, int, int, int] | None
+    line_height: int
+    equals_rows: tuple[int, int]
+
+
+def mark_parts(dark: np.ndarray, box: tuple[int, int, int, int]) -> MarkParts | None:
+    """The parts left of "=" and the note glyph among them, found exactly as `classify_unit` finds them."""
     import cv2
 
     left, top, right, bottom = box
     pad = max(4, (bottom - top) // 3)
     region = dark[max(0, top - pad):bottom + pad, max(0, left - pad):right + pad].astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(region, connectivity=8)
-    parts = [tuple(stats[index][:5]) for index in range(1, count)]
+    parts = [tuple(int(value) for value in stats[index][:5]) for index in range(1, count)]
     line_height = bottom - top
     bars = [part for part in parts if part[2] > 2.2 * part[3] and part[3] <= 0.2 * line_height and part[2] < line_height]
     equals = None
@@ -497,15 +508,24 @@ def note_glyph(dark: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray |
                 continue
             if abs(upper[0] - lower[0]) <= 3 and abs(upper[2] - lower[2]) <= 3 and 0 < lower[1] - upper[1] <= 0.5 * line_height:
                 if equals is None or upper[0] < equals[0]:
-                    equals = upper
+                    equals, lower_bar = upper, lower
     if equals is None:
         return None
     before = [part for part in parts if part[0] + part[2] <= equals[0] and part[0] + part[2] > equals[0] - 2.2 * line_height]
     tall = [part for part in before if part[3] >= 0.55 * line_height]
-    if not tall:
-        return None
-    x, y, w, h, _ = max(tall, key=lambda part: part[0] + part[2])
-    return region[y:y + h, x:x + w]
+    note = max(tall, key=lambda part: part[0] + part[2]) if tall else None
+    return MarkParts(region, before, note, line_height, (equals[1], lower_bar[1] + lower_bar[3]))
+
+
+def crop(parts: MarkParts, part: tuple[int, int, int, int, int]) -> np.ndarray:
+    x, y, w, h, _ = part
+    return parts.region[y:y + h, x:x + w]
+
+
+def note_glyph(dark: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray | None:
+    """The note glyph left of "=", found exactly as `classify_unit` finds it."""
+    parts = mark_parts(dark, box)
+    return None if parts is None or parts.note is None else crop(parts, parts.note)
 
 
 def flag_past_stem(glyph: np.ndarray) -> bool:
@@ -523,17 +543,71 @@ def flag_past_stem(glyph: np.ndarray) -> bool:
     return bool(flag.size > 0 and flag.mean() > 0.12)
 
 
+def short_note(parts: MarkParts) -> tuple[int, int, int, int, int] | None:
+    """
+    A note the frozen reader passed over because it is shorter than 0.55 of the OCR line. When the
+    line also holds words, as in "Più agitato (♩ = 100)", the line is as tall as their ascenders and
+    descenders and a small note falls short of it, so the reader takes the tallest part left of the
+    note, the "(", for the glyph, and its curve for a flag. The part right before "=" is the note when
+    it is shaped like one, taller than wide, at least 0.3 of the line tall and 0.12 wide (a head, not a
+    stray stem or barline of the staff below), and level with "=". Dots are left out, as
+    `classify_unit` leaves them.
+    """
+    line_height = parts.line_height
+    shapes = [part for part in parts.before if max(part[2], part[3]) > 0.25 * line_height]
+    if not shapes:
+        return None
+    nearest = max(shapes, key=lambda part: part[0] + part[2])
+    if parts.note is not None and nearest[0] + nearest[2] <= parts.note[0] + parts.note[2]:
+        return None
+    top, bottom = parts.equals_rows
+    level = nearest[1] < bottom and nearest[1] + nearest[3] > top
+    if level and nearest[3] >= 0.3 * line_height and nearest[2] >= 0.12 * line_height and nearest[3] >= 1.4 * nearest[2]:
+        return nearest
+    return None
+
+
+def glyph_unit(parts: MarkParts, note: tuple[int, int, int, int, int]) -> str:
+    """The unit `classify_unit` would give `note`, with the flag looked for past the whole stem."""
+    import cv2
+
+    x, y, w, h, _ = note
+    line_height = parts.line_height
+    note_right = x + w
+    dotted = any(part[3] <= 0.25 * line_height and part[2] <= 0.25 * line_height and part[4] >= 4
+                 and max(part[2], part[3]) <= 2 * min(part[2], part[3])
+                 and part[0] >= note_right - 1
+                 and part[1] >= y + 0.5 * h and part[1] + part[3] <= y + 1.1 * h
+                 for part in parts.before if part != note)
+    glyph = crop(parts, note)
+    outside = np.pad(glyph, 1).astype(np.uint8)
+    cv2.floodFill(outside, np.zeros((h + 4, w + 4), np.uint8), (0, 0), 1)
+    hollow = (outside == 0).sum() >= 0.08 * w * (h - int(0.65 * h))
+    unit = "half" if hollow else "eighth" if flag_past_stem(glyph) else "quarter"
+    return UNIT_NAMES.get((unit, 1 if dotted else 0), unit + ("+dot" if dotted else ""))
+
+
 # What an eighth becomes when its flag turns out to be the stem.
 UNFLAGGED = {"eighth": "quarter", "eighth+dot": "dotted_quarter"}
 
 
-def check_eighths(detections: list[Detection], dark: np.ndarray) -> None:
-    """Reads a quarter again where the frozen reader took a wide stem for an eighth's flag."""
+def check_units(detections: list[Detection], dark: np.ndarray) -> None:
+    """
+    Reads a glyph's unit again where the frozen reader is known to misread it: a short note it
+    passed over for the "(" before it, and a wide stem it took for an eighth's flag.
+    """
     for detection in detections:
-        if detection.unit_source != "glyph" or detection.unit not in UNFLAGGED:
+        if detection.unit_source != "glyph":
             continue
-        glyph = note_glyph(dark, detection.box)
-        if glyph is not None and not flag_past_stem(glyph):
+        parts = mark_parts(dark, detection.box)
+        if parts is None:
+            continue
+        note = short_note(parts)
+        if note is not None:
+            unit = glyph_unit(parts, note)
+            if unit != detection.unit:
+                detection.unit, detection.unit_source = unit, "glyph:short_note"
+        elif detection.unit in UNFLAGGED and parts.note is not None and not flag_past_stem(crop(parts, parts.note)):
             detection.unit, detection.unit_source = UNFLAGGED[detection.unit], "glyph:wide_stem"
 
 
@@ -559,7 +633,7 @@ def read_pdf(pdf: Path, progress: Any = None) -> dict[str, Any]:
             if systems:
                 light_pages.append(page)
                 gray = light
-        check_eighths(found, gray < 128)
+        check_units(found, gray < 128)
         detections.extend(found)
         pages.append(systems)
         if progress is not None:
