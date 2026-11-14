@@ -23,6 +23,7 @@ public sealed class Homr480IntegrationTests
     [Theory]
     [InlineData("homr465-profile.json", OmrPipeline.Homr465ProfileSha256)]
     [InlineData("homr480-profile.json", OmrPipeline.Homr480ProfileSha256)]
+    [InlineData("homr566-profile.json", OmrPipeline.Homr566ProfileSha256)]
     public void PinsMatchTheShippedProfiles(string profile, string expected)
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
@@ -77,16 +78,16 @@ public sealed class Homr480IntegrationTests
     }
 
     [Fact]
-    public void Homr480FallsBackToTheSecondaryHomr465()
+    public void Homr480FallsBackToTheDefaultHomr566()
     {
         Assert.Contains(OmrRecoveryAction.RetryWithHomr, OmrRecoveryPolicy.GetActions(OmrEngine.Homr480));
-        Assert.Equal(OmrEngine.Homr465, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr480));
-        Assert.Equal("Retry HOMR 465", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Homr480));
-        // 426 and Zeus are no longer offered, so nothing falls back to them; 465 falls back to 480.
-        Assert.Equal(OmrEngine.Homr480, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr465));
-        Assert.Equal("Retry HOMR 480", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Homr465));
-        Assert.Equal(OmrEngine.Homr480, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr));
-        Assert.Equal("Retry HOMR 480", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Zeus));
+        Assert.Equal(OmrEngine.Homr566, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr480));
+        Assert.Equal("Retry HOMR 566", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Homr480));
+        // 465, 426 and Zeus are no longer offered, so nothing falls back to them; they fall back to 566.
+        Assert.Equal(OmrEngine.Homr566, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr465));
+        Assert.Equal("Retry HOMR 566", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Homr465));
+        Assert.Equal(OmrEngine.Homr566, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr));
+        Assert.Equal("Retry HOMR 566", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Zeus));
         Assert.Equal("Retry HOMR 480", OmrRecoveryPolicy.GetSameEngineLabel(OmrEngine.Homr480));
     }
 

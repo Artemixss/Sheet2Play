@@ -204,12 +204,13 @@ public sealed class FrontendScoreTests
     }
 
     [Fact]
-    public void OnlyHomr480And465AndTheTwoPianosAreOffered()
+    public void OnlyHomr566And480AndTheTwoPianosAreOffered()
     {
-        Assert.Equal([OmrEngine.Homr480, OmrEngine.Homr465], OmrEngines.Offered);
-        Assert.Equal(OmrEngine.Homr465, OmrEngines.ToOffered(OmrEngine.Homr465));
-        Assert.Equal(OmrEngine.Homr480, OmrEngines.ToOffered(OmrEngine.Homr));
-        Assert.Equal(OmrEngine.Homr480, OmrEngines.ToOffered(OmrEngine.Zeus));
+        Assert.Equal([OmrEngine.Homr566, OmrEngine.Homr480], OmrEngines.Offered);
+        Assert.Equal(OmrEngine.Homr480, OmrEngines.ToOffered(OmrEngine.Homr480));
+        Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr465));
+        Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr));
+        Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Zeus));
         Assert.False(OmrEngines.RunsOmr(OmrEngine.MusicXml));
         Assert.False(OmrEngines.RunsOmr(OmrEngine.DirectMidi));
 
@@ -229,7 +230,7 @@ public sealed class FrontendScoreTests
 
         Assert.Equal(AudioBackend.MidiDevice, AppSettingsStore.LoadAudioBackendFromPath(path));
         Assert.Equal(80, AppSettingsStore.LoadAudioOffsetFromPath(path));
-        Assert.Equal(OmrEngine.Homr480, OmrEngines.ToOffered(AppSettingsStore.LoadEngineFromPath(path)));
+        Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(AppSettingsStore.LoadEngineFromPath(path)));
     }
 
     [Fact]

@@ -682,6 +682,7 @@ public static partial class SongCache
         return cachedSongs
             .OrderBy(static entry => entry.RecentSong.Engine switch
             {
+                OmrEngine.Homr566 => -3,
                 OmrEngine.Homr480 => -2,
                 OmrEngine.Homr465 => -1,
                 OmrEngine other => (int)other
@@ -1183,6 +1184,13 @@ public static partial class SongCache
             Preprocessing: "native-no-title-8:1",
             DefaultTempoBpm: 120,
             ModelSha256: OmrPipeline.Homr480ProfileSha256),
+        OmrEngine.Homr566 => new OmrSettings(
+            Device: "cuda",
+            CudaDevice: "CUDAExecutionProvider",
+            PdfDpi: 300,
+            Preprocessing: "native-no-title-8:1",
+            DefaultTempoBpm: 120,
+            ModelSha256: OmrPipeline.Homr566ProfileSha256),
         OmrEngine.Zeus => new OmrSettings(
             Device: "cuda",
             // A specific card name, recorded when this engine was first wired up, where the Homr

@@ -103,3 +103,36 @@ rerun the provisioner, which refreshes both profiles, then update `Homr465Profil
 On the held-out engraved set 480 raised onset F1 with the timing fix from 0.680 to 0.747
 and pitch from 0.958 to 0.973, with occasional large single-score losses; see the
 [upstream handoff](../Research/omr/reports/upstream-480/handoff.md).
+
+## HOMR 566
+
+The default engine since 2026-11-14, with 480 the secondary. `homr566-profile.json` pins
+upstream main `72fdfa85e59933abb84e5ac2815e5918b28c48d6` with open PR #224 applied (the profile
+names the revision `…-pr224`), checkpoint 566's FP16 encoder and decoder, and the shipped
+segnet 308 FP16, with 465's settings, threads, dependencies and no-title policy. The runtime
+lives in `.runtime/homr-566`. Upstream main groups staffs with two small models it runs on the
+CPU; they sit in the source tree, are hashed as source files, and are the only models
+`homr566_native.py` lets run off CUDA.
+
+**The pinned `bridge.py` does not name this engine.** Adding it there would change the
+identity of 465 and 480 and hide every song converted with them. `song_entry.py`, which is
+not pinned, runs `--engine homr566` on the bridge's own 480 path with 566's launcher and
+profile in its place, and puts the name `homr566` back on the progress lines, the result and
+the package (`carry_engine`). Every check the bridge makes is made against the 566 profile.
+So 566 converts only through `song_entry.py`: the app refuses to start it without a song
+package folder, and `bridge.py --engine homr566` and `timing_correction.py --engine homr566`
+are rejected by the bridge's argument parser. The timing fix applies as it does to 480. When
+the 465 and 480 identities are next re-pinned for another reason, give 566 a first-class
+entry in `bridge.py` and remove the carrying.
+
+Provision it with `Research/omr/homr566_provision.py`, from the candidate
+`homr566-72fdfa8-pr224` exactly as it was measured (receipts in
+`Research/omr/reports/timing-flow/phase2/`). The provisioner checks that the 465 and 480
+profiles still match their pinned files. The 566 profile pins `homr566_profile.py` and
+`homr566_native.py` with the shared Bridge files: after editing any of them, rerun the
+provisioner and update `Homr566ProfileSha256` in `OmrPipeline.cs`; 566's caches then re-run.
+
+On the development sets (60 engraved scores) 566 with the timing fix scored onset F1 0.708
+against 480's 0.585, and pitch F1 0.978 against 0.954; see the
+[report](../Research/omr/reports/timing-flow/phase2/REPORT-566.md). It was adopted on that
+development result, at the user's request, without a held-out run.

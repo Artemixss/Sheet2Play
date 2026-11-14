@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace SynthesiaClone;
 
 /// <summary>
-/// <c>--convert-batch LIST JOURNAL [--engine homr480] [--no-timing-fix]</c>: converts the library files
+/// <c>--convert-batch LIST JOURNAL [--engine homr566] [--no-timing-fix]</c>: converts the library files
 /// named in LIST, one at a time, through the same <see cref="SongCache.LoadOrCreateDetailed"/> path
 /// the app uses, so each song lands in the cache playlist exactly as if it had been opened.
 /// </summary>
@@ -26,12 +26,12 @@ internal static partial class Program
 	{
 		if (args.Length < 3)
 		{
-			Console.Error.WriteLine("[BATCH] Usage: --convert-batch LIST JOURNAL [--engine homr480] [--no-timing-fix]");
+			Console.Error.WriteLine("[BATCH] Usage: --convert-batch LIST JOURNAL [--engine homr566] [--no-timing-fix]");
 			return 1;
 		}
 		string listPath = Path.GetFullPath(args[1]);
 		string journalPath = Path.GetFullPath(args[2]);
-		OmrEngine engine = OmrEngine.Homr480;
+		OmrEngine engine = OmrEngine.Homr566;
 		if (GetDemoOption(args, "--engine") is string named &&
 			!Enum.TryParse(named.Replace("homr", "Homr", StringComparison.OrdinalIgnoreCase), ignoreCase: true, out engine))
 		{

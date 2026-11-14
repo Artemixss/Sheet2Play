@@ -6,21 +6,21 @@ namespace Visualization_engine.Tests;
 public sealed class SongCacheTests
 {
     [Fact]
-    public void SettingsDefaultToHomr480AndRecoverUnknownEngines()
+    public void SettingsDefaultToHomr566AndRecoverUnknownEngines()
     {
         using TemporaryDirectory temporary = new();
         string settingsPath = Path.Combine(temporary.Path, "settings", "settings.json");
 
-        Assert.Equal(OmrEngine.Homr480, AppSettingsStore.LoadEngineFromPath(settingsPath));
+        Assert.Equal(OmrEngine.Homr566, AppSettingsStore.LoadEngineFromPath(settingsPath));
         File.WriteAllText(settingsPath, "{\"omr_engine\":\"oemer\"}");
-        Assert.Equal(OmrEngine.Homr480, AppSettingsStore.LoadEngineFromPath(settingsPath));
+        Assert.Equal(OmrEngine.Homr566, AppSettingsStore.LoadEngineFromPath(settingsPath));
         File.WriteAllText(settingsPath, "{\"omr_engine\":\"clarity\"}");
-        Assert.Equal(OmrEngine.Homr480, AppSettingsStore.LoadEngineFromPath(settingsPath));
-        Assert.Contains("\"homr480\"", File.ReadAllText(settingsPath));
+        Assert.Equal(OmrEngine.Homr566, AppSettingsStore.LoadEngineFromPath(settingsPath));
+        Assert.Contains("\"homr566\"", File.ReadAllText(settingsPath));
 
         File.WriteAllText(settingsPath, "{\"omr_engine\":\"smt\"}");
-        Assert.Equal(OmrEngine.Homr480, AppSettingsStore.LoadEngineFromPath(settingsPath));
-        Assert.Contains("\"homr480\"", File.ReadAllText(settingsPath));
+        Assert.Equal(OmrEngine.Homr566, AppSettingsStore.LoadEngineFromPath(settingsPath));
+        Assert.Contains("\"homr566\"", File.ReadAllText(settingsPath));
 
         AppSettingsStore.SaveEngineToPath(OmrEngine.Homr465, settingsPath);
         Assert.Equal(OmrEngine.Homr465, AppSettingsStore.LoadEngineFromPath(settingsPath));
@@ -30,8 +30,8 @@ public sealed class SongCacheTests
         Assert.Contains("\"zeus\"", File.ReadAllText(settingsPath));
 
         File.WriteAllText(settingsPath, "{\"omr_engine\":\"unknown-engine\"}");
-        Assert.Equal(OmrEngine.Homr480, AppSettingsStore.LoadEngineFromPath(settingsPath));
-        Assert.Contains("\"homr480\"", File.ReadAllText(settingsPath));
+        Assert.Equal(OmrEngine.Homr566, AppSettingsStore.LoadEngineFromPath(settingsPath));
+        Assert.Contains("\"homr566\"", File.ReadAllText(settingsPath));
     }
 
     [Fact]

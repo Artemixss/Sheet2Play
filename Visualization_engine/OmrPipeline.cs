@@ -14,7 +14,8 @@ public enum OmrEngine
     MusicXml,
     DirectMidi,
     Homr465,
-    Homr480
+    Homr480,
+    Homr566
 }
 
 public static class OmrEngines
@@ -22,16 +23,18 @@ public static class OmrEngines
     /// <summary>
     /// The engines the home screen offers, the default first. HOMR 426 and Zeus were taken off it on
     /// 2026-10-20 at the user's request ("only 480 and 465 remains in the frontend"); they stay
-    /// here so songs converted with them keep loading and the research tools keep running.
+    /// here so songs converted with them keep loading and the research tools keep running. HOMR 465
+    /// joined them on 2026-11-14, when the user made HOMR 566 the default and 480 the secondary
+    /// ("update the frontend so its 566 and 480").
     /// </summary>
-    public static readonly IReadOnlyList<OmrEngine> Offered = [OmrEngine.Homr480, OmrEngine.Homr465];
+    public static readonly IReadOnlyList<OmrEngine> Offered = [OmrEngine.Homr566, OmrEngine.Homr480];
 
-    /// <summary>The engine a stored choice converts with: an offered one as it is, anything else HOMR 480.</summary>
-    public static OmrEngine ToOffered(OmrEngine engine) => engine == OmrEngine.Homr465 ? engine : OmrEngine.Homr480;
+    /// <summary>The engine a stored choice converts with: an offered one as it is, anything else HOMR 566.</summary>
+    public static OmrEngine ToOffered(OmrEngine engine) => engine == OmrEngine.Homr480 ? engine : OmrEngine.Homr566;
 
     /// <summary>True for the engines that read a score image, as opposed to importing a file.</summary>
     public static bool RunsOmr(OmrEngine engine) =>
-        engine is OmrEngine.Homr or OmrEngine.Zeus or OmrEngine.Homr465 or OmrEngine.Homr480;
+        engine is OmrEngine.Homr or OmrEngine.Zeus or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566;
 }
 
 public sealed class TempoChange
@@ -152,6 +155,11 @@ public static class OmrPipeline
     public const string Homr480EngineRevision = "ab369ac54277afab582afa4725441f7cbba76593";
     public const string Homr480ModelRevision = "480-5eed84636c96eca5ce6d8e2f62580b74e7ed85e8-fp16-encoder-fp32-decoder";
     public const string Homr480ProfileSha256 = "82dc0b0194215cfc89962d21dbfc8fb713b4c665775e50fd8292ecab225585d6";
+    // HOMR 566 on upstream main with PR #224 is the default engine since 2026-11-14; 480 is the
+    // secondary. The pinned bridge does not name it: song_entry.py runs it on the 480 path.
+    public const string Homr566EngineRevision = "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224";
+    public const string Homr566ModelRevision = "566-ccd1cb311c368b5711dd238d2464c615397a3f2b-fp16";
+    public const string Homr566ProfileSha256 = "264b12a051430a27e7d35a4ef4a4e8cf91b5f7f2f35ac376a3f5d2b6835653e0";
     public const string ZeusEngineRevision =
         "df0d842596ccd199882ff958e628d59327ca6cba";
     public const string ZeusModelRevision =
@@ -205,21 +213,21 @@ public static class OmrPipeline
     /// HOMR engines have anything for it to correct.
     /// </summary>
     public static bool SupportsTimingCorrection(OmrEngine engine) =>
-        engine is OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480;
+        engine is OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566;
 
     /// <summary>
     /// The native HOMR engines whose runtime is pinned by a profile beside the bridge: every run
     /// checks the profile's hash, and their caches are named and validated by it.
     /// </summary>
     public static bool IsPinnedNative(OmrEngine engine) =>
-        engine is OmrEngine.Homr465 or OmrEngine.Homr480;
+        engine is OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566;
 
     /// <summary>
     /// The engines whose conversions read MusicXML, so a song keeps that MusicXML and plays from
     /// it. Zeus produces notes directly and keeps the MIDI cache.
     /// </summary>
     public static bool SupportsSongPackage(OmrEngine engine) =>
-        engine is OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.MusicXml;
+        engine is OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.MusicXml;
 
     /// <summary>The folder holding the shipped bridge and its sibling scripts.</summary>
     internal static string DefaultBridgeDirectory => Path.GetDirectoryName(GetDefaultBridgeScriptPath())!;
@@ -228,10 +236,16 @@ public static class OmrPipeline
     {
         OmrEngine.Homr465 => Homr465ProfileSha256,
         OmrEngine.Homr480 => Homr480ProfileSha256,
+        OmrEngine.Homr566 => Homr566ProfileSha256,
         _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Engine has no pinned runtime profile.")
     };
 
-    private static string GetPinnedLabel(OmrEngine engine) => engine == OmrEngine.Homr480 ? "HOMR 480" : "HOMR 465";
+    private static string GetPinnedLabel(OmrEngine engine) => engine switch
+    {
+        OmrEngine.Homr566 => "HOMR 566",
+        OmrEngine.Homr480 => "HOMR 480",
+        _ => "HOMR 465"
+    };
 
     /// <summary>
     /// SHA-256 of the shipped timing correction beside the default bridge, or null when it is
@@ -311,6 +325,11 @@ public static class OmrPipeline
         // beside it, so the interpreter and runtime checks above are those of the plain engine.
         // The song entry applies the correction itself when asked.
         string bridgeDirectory = Path.GetDirectoryName(validatedBridgePath)!;
+        if (engine == OmrEngine.Homr566 && songOutputDirectory is null)
+        {
+            // The pinned bridge does not know this engine; only the song entry can run it.
+            throw new OmrPipelineException("HOMR 566 converts through the song entry and needs a song package folder.");
+        }
         List<string> entryArguments = [];
         string entryScriptPath;
         if (songOutputDirectory is not null && SupportsSongPackage(engine))
@@ -483,6 +502,7 @@ public static class OmrPipeline
         OmrEngine.Homr => HomrEngineRevision,
         OmrEngine.Homr465 => Homr465EngineRevision,
         OmrEngine.Homr480 => Homr480EngineRevision,
+        OmrEngine.Homr566 => Homr566EngineRevision,
         OmrEngine.Zeus => ZeusEngineRevision,
         OmrEngine.MusicXml => "direct-xml",
         _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown OMR engine.")
@@ -493,6 +513,7 @@ public static class OmrPipeline
         OmrEngine.Homr => HomrModelRevision,
         OmrEngine.Homr465 => Homr465ModelRevision,
         OmrEngine.Homr480 => Homr480ModelRevision,
+        OmrEngine.Homr566 => Homr566ModelRevision,
         OmrEngine.Zeus => ZeusModelRevision,
         OmrEngine.MusicXml => "none",
         _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown OMR engine.")
@@ -503,6 +524,7 @@ public static class OmrPipeline
         OmrEngine.Homr => "homr",
         OmrEngine.Homr465 => "homr465",
         OmrEngine.Homr480 => "homr480",
+        OmrEngine.Homr566 => "homr566",
         OmrEngine.Zeus => "zeus",
         OmrEngine.MusicXml => "musicxml",
         OmrEngine.DirectMidi => "directmidi",
@@ -514,6 +536,7 @@ public static class OmrPipeline
         OmrEngine.Homr => "cuda|CUDAExecutionProvider|homr-default-300-dpi|120",
         OmrEngine.Homr465 => "cuda|CUDAExecutionProvider|no-title-300-dpi|8:1|" + Homr465ProfileSha256,
         OmrEngine.Homr480 => "cuda|CUDAExecutionProvider|no-title-300-dpi|8:1|" + Homr480ProfileSha256,
+        OmrEngine.Homr566 => "cuda|CUDAExecutionProvider|no-title-300-dpi|8:1|" + Homr566ProfileSha256,
         OmrEngine.Zeus =>
             "cuda|1485x1050|300dpi|beam3-then-grammar1|max2048|numeric-tempo-or-120",
         OmrEngine.MusicXml => "musicxml-native-120",
@@ -567,7 +590,7 @@ public static class OmrPipeline
         {
             string candidate = engine switch
             {
-                OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.MusicXml => Path.Combine(
+                OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.MusicXml => Path.Combine(
                     directory.FullName,
                     "Bridge",
                     ".venv-homr-gpu",
@@ -588,7 +611,7 @@ public static class OmrPipeline
                 return candidate;
             }
 
-            if (engine is OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.MusicXml)
+            if (engine is OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.MusicXml)
             {
                 string directCandidate = Path.Combine(
                     directory.FullName,
@@ -605,7 +628,7 @@ public static class OmrPipeline
 
         return engine switch
         {
-            OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.MusicXml => Path.Combine(
+            OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.MusicXml => Path.Combine(
                 bridgeDirectory, ".venv-homr-gpu", "Scripts", "python.exe"),
             OmrEngine.Zeus => Path.GetFullPath(Path.Combine(
                 bridgeDirectory,
@@ -625,6 +648,7 @@ public static class OmrPipeline
         OmrEngine.Homr => "Run Bridge/setup_gpu.ps1 first.",
         OmrEngine.Homr465 => "Provision the pinned runtime with Bridge/setup_homr465.py after Bridge/setup_gpu.ps1.",
         OmrEngine.Homr480 => "Provision the pinned runtime with Research/omr/homr480_provision.py after Bridge/setup_gpu.ps1.",
+        OmrEngine.Homr566 => "Provision the pinned runtime with Research/omr/homr566_provision.py after Bridge/setup_gpu.ps1.",
         OmrEngine.MusicXml => "Run Bridge/setup_gpu.ps1 first.",
         OmrEngine.Zeus =>
             "Run Research/omr/setup_research.ps1 -Profile Inference first.",

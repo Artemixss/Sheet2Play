@@ -24,21 +24,22 @@ internal static class OmrRecoveryPolicy
         OmrEngine.Homr => "Retry homr",
         OmrEngine.Homr465 => "Retry HOMR 465",
         OmrEngine.Homr480 => "Retry HOMR 480",
+        OmrEngine.Homr566 => "Retry HOMR 566",
         OmrEngine.Zeus => "Retry Zeus anyway",
         _ => throw new ArgumentOutOfRangeException(
             nameof(engine), engine, "Unknown OMR engine.")
     };
 
     /// <summary>
-    /// The engine the error screen offers instead, always one the home screen offers: HOMR 480, the
-    /// default, falls back to the secondary HOMR 465, and every other engine to HOMR 480.
+    /// The engine the error screen offers instead, always one the home screen offers: HOMR 566, the
+    /// default, falls back to the secondary HOMR 480, and every other engine to HOMR 566.
     /// </summary>
     public static OmrEngine GetAlternateEngine(OmrEngine engine) =>
-        engine == OmrEngine.Homr480 ? OmrEngine.Homr465 : OmrEngine.Homr480;
+        engine == OmrEngine.Homr566 ? OmrEngine.Homr480 : OmrEngine.Homr566;
 
     public static string GetAlternateLabel(OmrEngine engine) => GetAlternateEngine(engine) switch
     {
-        OmrEngine.Homr465 => "Retry HOMR 465",
-        _ => "Retry HOMR 480"
+        OmrEngine.Homr480 => "Retry HOMR 480",
+        _ => "Retry HOMR 566"
     };
 }

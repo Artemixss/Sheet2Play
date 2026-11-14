@@ -15,7 +15,7 @@ internal static partial class Program
 	private static SongOverlay songOverlay = SongOverlay.Empty;
 
 	/// <summary>The engine the home screen has selected, which Re-convert converts with.</summary>
-	private static OmrEngine reconvertEngine = OmrEngine.Homr480;
+	private static OmrEngine reconvertEngine = OmrEngine.Homr566;
 
 	/// <summary>Set by Re-convert; performed by the main loop, which owns the load queue.</summary>
 	private static bool reconvertRequested;
@@ -199,7 +199,7 @@ internal static partial class Program
 			songExportRequested = SongExport.MusicXml;
 		}
 		x += 8f * scale;
-		if (DrawPanelAction(ref x, y, height, reconvertEngine == OmrEngine.Homr465 ? "RE-CONVERT · 465" : "RE-CONVERT · 480",
+		if (DrawPanelAction(ref x, y, height, reconvertEngine == OmrEngine.Homr480 ? "RE-CONVERT · 480" : "RE-CONVERT · 566",
 			UiTheme.Warning, OmrEngines.RunsOmr(song.Engine), scale))
 		{
 			reconvertRequested = true;

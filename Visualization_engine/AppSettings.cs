@@ -248,7 +248,7 @@ public static class AppSettingsStore
             return settings with { AudioOffsetMilliseconds = Clamp(settings.AudioOffsetMilliseconds) };
         }
 
-        AppSettings defaults = new(OmrEngine.Homr480, DefaultAudioOffsetMilliseconds);
+        AppSettings defaults = new(OmrEngine.Homr566, DefaultAudioOffsetMilliseconds);
         try
         {
             Write(defaults, settingsPath);
@@ -279,7 +279,7 @@ public static class AppSettingsStore
             exception is IOException or UnauthorizedAccessException or JsonException)
         {
             Console.Error.WriteLine(
-                $"[SETTINGS] Could not read {settingsPath}; using homr480. {exception.Message}");
+                $"[SETTINGS] Could not read {settingsPath}; using homr566. {exception.Message}");
             return null;
         }
     }

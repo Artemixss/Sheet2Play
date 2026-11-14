@@ -371,7 +371,7 @@ public sealed class ExpressionTests
         Assert.Equal(new ExpressionOptions(), AppSettingsStore.LoadExpressionFromPath(settings));
         AppSettingsStore.SaveExpressionToPath(new ExpressionOptions(Dynamics: false, Repeats: false), settings);
         Assert.Equal(new ExpressionOptions(Dynamics: false, Repeats: false), AppSettingsStore.LoadExpressionFromPath(settings));
-        Assert.Equal(OmrEngine.Homr480, AppSettingsStore.LoadEngineFromPath(settings));
+        Assert.Equal(OmrEngine.Homr566, AppSettingsStore.LoadEngineFromPath(settings));
     }
 
     // --- Helpers -------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import hashlib
 import io
 import json
@@ -478,9 +479,81 @@ class PageFitTests(SongModelCase):
         self.assertNotIn("Page 1 is", errors.getvalue())
 
 
+class CarryingBridge(FakeBridge):
+    """A stand-in bridge that, like the pinned one, names its native engines in a table, reports
+    progress and a result under the engine it was asked for, and knows nothing of `homr566`."""
+
+    def __init__(self, pages: list[Path]) -> None:
+        super().__init__(pages)
+        self.NATIVE_ENGINES = {"homr465": ("homr465_native.py", "homr465_profile", "HOMR 465"),
+                               "homr480": ("homr480_native.py", "homr480_profile", "HOMR 480")}
+        self.asked: list[str] = []
+        self.emitted: list[object] = []
+        self.progress: list[str] = []
+        self.launched: tuple[str, str, str] | None = None
+
+    def emit_json(self, result) -> None:
+        self.emitted.append(result)
+
+    def emit_progress(self, **kwargs) -> None:
+        self.progress.append(kwargs["engine"])
+
+    def main(self, arguments) -> int:
+        engine = arguments[arguments.index("--engine") + 1]
+        self.asked.append(engine)
+        self.launched = self.NATIVE_ENGINES[engine]
+        self.emit_progress(engine=engine, stage="page_inference")
+        for path in self.pages:
+            self.normalize_musicxml(path)
+        self.emit_json(SimpleNamespaceResult(engine=engine, notes=1))
+        return 0
+
+
+@dataclasses.dataclass(frozen=True)
+class SimpleNamespaceResult:
+    engine: str
+    notes: int
+
+
+class CarriedEngineTests(SongModelCase):
+    def test_homr566_runs_on_the_480_path_with_its_own_launcher_and_keeps_its_name(self) -> None:
+        pages = [self.write("p1.musicxml", LOST_BACKUP_PAGE)]
+        source = self.write("song.pdf", "%PDF-1.4 stand-in")
+        bridge = CarryingBridge(pages)
+        errors = io.StringIO()
+        original, sys.stderr = sys.stderr, errors
+        try:
+            status = song_entry.run(["--song-output", str(self.directory / "package"), "--timing-correction",
+                                     "--engine", "homr566", str(source)], bridge)
+        finally:
+            sys.stderr = original
+        self.assertEqual(status, 0)
+        self.assertEqual(bridge.asked, ["homr480"])
+        self.assertEqual(bridge.launched, ("homr566_native.py", "homr566_profile", "HOMR 566"))
+        self.assertEqual(bridge.progress, ["homr566"])
+        self.assertEqual([result.engine for result in bridge.emitted], ["homr566"])
+        recognition = json.loads((self.directory / "package" / "recognition.json").read_text(encoding="utf-8"))
+        self.assertEqual(recognition["engine"], "homr566")
+        self.assertTrue((self.directory / "package" / "derived" / song_model.interpretation_key(True)
+                         / "performance.json").is_file())
+
+    def test_homr480_is_left_exactly_as_the_bridge_has_it(self) -> None:
+        pages = [self.write("p1.musicxml", LOST_BACKUP_PAGE)]
+        source = self.write("song.pdf", "%PDF-1.4 stand-in")
+        bridge = CarryingBridge(pages)
+        errors = io.StringIO()
+        original, sys.stderr = sys.stderr, errors
+        try:
+            song_entry.run(["--song-output", str(self.directory / "package"), "--engine", "homr480", str(source)], bridge)
+        finally:
+            sys.stderr = original
+        self.assertEqual(bridge.launched, ("homr480_native.py", "homr480_profile", "HOMR 480"))
+        self.assertEqual([result.engine for result in bridge.emitted], ["homr480"])
+
+
 class PinTests(unittest.TestCase):
     def test_pinned_bridge_files_are_unchanged(self) -> None:
-        for name in ("homr465-profile.json", "homr480-profile.json"):
+        for name in ("homr465-profile.json", "homr480-profile.json", "homr566-profile.json"):
             profile = json.loads((BRIDGE_DIRECTORY / name).read_text(encoding="utf-8"))
             for row in profile["bridge_files"]:
                 with self.subTest(profile=name, file=row["path"]):

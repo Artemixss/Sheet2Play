@@ -145,7 +145,7 @@ internal static partial class Program
 	private static int RunReconvert(string[] args)
 	{
 		if (args.Length > 1 && args[1] is "inventory" or "resume") return RunMigration(args);
-		OmrEngine engine = OmrEngine.Homr480;
+		OmrEngine engine = OmrEngine.Homr566;
 		if (args.Length > 1 && Enum.TryParse(args[1], ignoreCase: true, out OmrEngine parsed))
 		{
 			engine = parsed;
@@ -793,19 +793,19 @@ internal static partial class Program
 			PersistTimingCorrection(timingCorrectionEnabled);
 		}
 		float engineCardGap = 16f * scale;
-		// HOMR 480 is the default engine and 465 the secondary. 426 and Zeus are no longer offered
+		// HOMR 566 is the default engine and 480 the secondary. 465, 426 and Zeus are no longer offered
 		// (OmrEngines.Offered); songs converted with them still play from the cache playlist.
 		float omrCardWidth = (contentWidth - engineCardGap) / 2f;
-		Rectangle homr480Card = new Rectangle(contentLeft, 194f * scale, omrCardWidth, 64f * scale);
-		Rectangle homr465Card = new Rectangle(contentLeft + omrCardWidth + engineCardGap, 194f * scale, omrCardWidth, 64f * scale);
-		if (DrawEngineCard(homr480Card, "HOMR 480", "Default recognition model", UiTheme.Lime, selectedEngine == OmrEngine.Homr480))
+		Rectangle homr566Card = new Rectangle(contentLeft, 194f * scale, omrCardWidth, 64f * scale);
+		Rectangle homr480Card = new Rectangle(contentLeft + omrCardWidth + engineCardGap, 194f * scale, omrCardWidth, 64f * scale);
+		if (DrawEngineCard(homr566Card, "HOMR 566", "Default recognition model", UiTheme.Lime, selectedEngine == OmrEngine.Homr566))
 		{
-			selectedEngine = OmrEngine.Homr480;
+			selectedEngine = OmrEngine.Homr566;
 			PersistEngine(selectedEngine);
 		}
-		if (DrawEngineCard(homr465Card, "HOMR 465", "Secondary model", UiTheme.Lime, selectedEngine == OmrEngine.Homr465))
+		if (DrawEngineCard(homr480Card, "HOMR 480", "Secondary model", UiTheme.Lime, selectedEngine == OmrEngine.Homr480))
 		{
-			selectedEngine = OmrEngine.Homr465;
+			selectedEngine = OmrEngine.Homr480;
 			PersistEngine(selectedEngine);
 		}
 		// PIANO sits between the engine row and the library panels. The piano is a user-adjustable
@@ -1107,6 +1107,7 @@ internal static partial class Program
 		OmrEngine.Homr => "426",
 		OmrEngine.Homr465 => "465",
 		OmrEngine.Homr480 => "480",
+		OmrEngine.Homr566 => "566",
 		OmrEngine.Zeus => "ZEUS",
 		OmrEngine.MusicXml => "MXML",
 		OmrEngine.DirectMidi => "MIDI",

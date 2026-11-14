@@ -25,10 +25,17 @@ For the HOMR engines it also scales down any page image larger than `MAX_PAGE_PI
 recognition. The pinned renderer draws every PDF page at 300 DPI, so a page box far larger than
 paper (one Animenz PDF is 41x58 inches) becomes a 217-megapixel image, and HOMR's autocrop runs
 out of memory indexing it. Pages at or below the limit reach HOMR byte for byte as before.
+
+`--engine homr566` is handled here, not in `bridge.py`. The bridge's engine list is in a pinned
+file, and editing it would change the identity of HOMR 465 and 480 and hide every song converted
+with them. So this entry runs the bridge's own HOMR 480 path with HOMR 566's launcher and
+profile in its place, and puts the name `homr566` back on the progress lines, the result and
+the package (`carry_engine`). Every check the bridge makes is made against the 566 profile.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import math
@@ -48,6 +55,9 @@ SONG_ERROR_PREFIX = "SHEET2PLAY_SONG_ERROR:"
 PACKAGE_SCHEMA_VERSION = 1
 # Above A3 at 300 DPI (17.4 megapixels), so no standard sheet size is ever scaled.
 MAX_PAGE_PIXELS = 20_000_000
+# Engines the pinned bridge does not name: the engine of its own whose path each one runs on, and
+# the launcher, profile module and log label that take that engine's place.
+CARRIED_ENGINES = {"homr566": ("homr480", ("homr566_native.py", "homr566_profile", "HOMR 566"))}
 
 
 def split_arguments(arguments: Sequence[str]) -> tuple[Path, bool, list[str]]:
@@ -70,6 +80,34 @@ def split_arguments(arguments: Sequence[str]) -> tuple[Path, bool, list[str]]:
     if output is None:
         raise SystemExit("song_entry.py needs --song-output DIR")
     return output, timing, remaining
+
+
+def carry_engine(bridge: Any, engine: str, arguments: Sequence[str]) -> tuple[str, list[str]]:
+    """Run `engine` on the path of the bridge engine that carries it; returns that engine's name and
+    the bridge arguments naming it. The bridge reports under the carrying name, so its progress
+    lines and its result are renamed back before they leave the process."""
+    carrier, native = CARRIED_ENGINES[engine]
+    bridge.NATIVE_ENGINES = {**bridge.NATIVE_ENGINES, carrier: native}
+    emit_json, emit_progress = bridge.emit_json, bridge.emit_progress
+
+    def renamed_json(result: Any) -> None:
+        emit_json(dataclasses.replace(result, engine=engine) if result.engine == carrier else result)
+
+    def renamed_progress(*args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("engine") == carrier:
+            kwargs["engine"] = engine
+        return emit_progress(*args, **kwargs)
+
+    bridge.emit_json, bridge.emit_progress = renamed_json, renamed_progress
+    renamed: list[str] = []
+    for index, argument in enumerate(arguments):
+        if index > 0 and arguments[index - 1] == "--engine":
+            renamed.append(carrier)
+        elif argument.startswith("--engine="):
+            renamed.append(f"--engine={carrier}")
+        else:
+            renamed.append(argument)
+    return carrier, renamed
 
 
 def input_argument(bridge: Any, arguments: Sequence[str]) -> Path | None:
@@ -191,7 +229,9 @@ def write_package(staging: Path, output: Path, *, engine: str, source: Path, kin
 
 def run(arguments: Sequence[str], bridge: Any) -> int:
     output, timing, bridge_arguments = split_arguments(arguments)
-    engine = timing_correction.engine_argument(bridge_arguments) or "homr"
+    engine = named = timing_correction.engine_argument(bridge_arguments) or "homr"
+    if engine in CARRIED_ENGINES:
+        engine, bridge_arguments = carry_engine(bridge, engine, bridge_arguments)
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = output.with_name(f".{output.name}.{uuid.uuid4().hex}.tmp")
@@ -218,7 +258,7 @@ def run(arguments: Sequence[str], bridge: Any) -> int:
             if problems or not captured:
                 raise OSError("; ".join(problems) or "the bridge read no page MusicXML")
             sources, kind = captured, "omr-pages"
-        _report(SONG_PREFIX, write_package(staging, output, engine=engine, source=source, kind=kind,
+        _report(SONG_PREFIX, write_package(staging, output, engine=named, source=source, kind=kind,
                                            sources=sources, timing=timing))
     except Exception as error:  # noqa: BLE001 - packaging must not change the conversion's outcome
         _report(SONG_ERROR_PREFIX, {"path": str(output), "error": f"{type(error).__name__}: {error}"})
