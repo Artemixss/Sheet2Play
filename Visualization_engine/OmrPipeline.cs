@@ -157,9 +157,9 @@ public static class OmrPipeline
     public const string Homr480ProfileSha256 = "82dc0b0194215cfc89962d21dbfc8fb713b4c665775e50fd8292ecab225585d6";
     // HOMR 566 on upstream main with PR #224 is the default engine since 2026-11-14; 480 is the
     // secondary. The pinned bridge does not name it: song_entry.py runs it on the 480 path.
-    public const string Homr566EngineRevision = "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224";
+    public const string Homr566EngineRevision = "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224-waitfit";
     public const string Homr566ModelRevision = "566-ccd1cb311c368b5711dd238d2464c615397a3f2b-fp16";
-    public const string Homr566ProfileSha256 = "264b12a051430a27e7d35a4ef4a4e8cf91b5f7f2f35ac376a3f5d2b6835653e0";
+    public const string Homr566ProfileSha256 = "a9e58d7507d1d84ef8b8e1fef8d2690fe23e4dbfc8593bc208518ce7c110bd97";
     public const string ZeusEngineRevision =
         "df0d842596ccd199882ff958e628d59327ca6cba";
     public const string ZeusModelRevision =

@@ -30,7 +30,7 @@
     },
     {
       "path": "homr566_profile.py",
-      "sha256": "3621ccad661b9d2f0b1b16a76fc15da64ff2048ca207a3ba546b2fd769fef6c4"
+      "sha256": "2efbb208d245e62233c3f1195e53cc676cde47f855524cd7be71adf16a3e9ca7"
     },
     {
       "path": "homr566_native.py",
@@ -170,7 +170,7 @@
     },
     {
       "path": "source/homr/music_xml_generator.py",
-      "sha256": "c22ef91f1583e910216f4372c406c5d56a771374de818fcb73ccbf0cf07bf7ce"
+      "sha256": "119938506be26f56a65c1863ec6a6c43d78aec061f022f09b0ffe2d70f236ac3"
     },
     {
       "path": "source/homr/noise_filtering.py",
@@ -317,6 +317,6 @@
       "sha256": "c3c2ac3bf8af03604d657061d6340615d655b77f8c10f901edd481113ef51610"
     }
   ],
-  "source_revision": "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224",
+  "source_revision": "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224-waitfit",
   "threads": 8
 }

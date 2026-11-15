@@ -13,7 +13,7 @@ from typing import Any
 
 from homr465_profile import ProfileError, asset_path, sha256_file
 
-SOURCE_REVISION = "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224"
+SOURCE_REVISION = "72fdfa85e59933abb84e5ac2815e5918b28c48d6-pr224-waitfit"
 MODEL_REVISION = "566-ccd1cb311c368b5711dd238d2464c615397a3f2b-fp16"
 MODEL_HASHES = {
     "encoder": "fdd72c03da0a90d34906e7b7a33b496695161e050aa3a47d255f88c376c4a59f",
