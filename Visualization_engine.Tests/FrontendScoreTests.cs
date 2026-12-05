@@ -204,10 +204,11 @@ public sealed class FrontendScoreTests
     }
 
     [Fact]
-    public void OnlyHomr566And480AndTheTwoPianosAreOffered()
+    public void OnlyHomr566And617AndTheTwoPianosAreOffered()
     {
-        Assert.Equal([OmrEngine.Homr566, OmrEngine.Homr480], OmrEngines.Offered);
-        Assert.Equal(OmrEngine.Homr480, OmrEngines.ToOffered(OmrEngine.Homr480));
+        Assert.Equal([OmrEngine.Homr566, OmrEngine.Homr617], OmrEngines.Offered);
+        Assert.Equal(OmrEngine.Homr617, OmrEngines.ToOffered(OmrEngine.Homr617));
+        Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr480));
         Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr465));
         Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr));
         Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Zeus));

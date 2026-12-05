@@ -52,7 +52,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="..\Bridge\homr465-profile.json;..\Bridge\homr480-profile.json;..\Bridge\homr566-profile.json" Link="Bridge\%(Filename)%(Extension)">
+    <Content Include="..\Bridge\homr465-profile.json;..\Bridge\homr480-profile.json;..\Bridge\homr566-profile.json;..\Bridge\homr617-profile.json" Link="Bridge\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
@@ -77,6 +77,11 @@
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </Content>
     <Content Include="..\Bridge\.runtime\homr-566\**\*" Link="Bridge\.runtime\homr-566\%(RecursiveDir)%(Filename)%(Extension)" Exclude="..\Bridge\.runtime\homr-566\**\__pycache__\**;..\Bridge\.runtime\homr-566\**\*.pyc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Content Include="..\Bridge\.runtime\homr-617\**\*" Link="Bridge\.runtime\homr-617\%(RecursiveDir)%(Filename)%(Extension)" Exclude="..\Bridge\.runtime\homr-617\**\__pycache__\**;..\Bridge\.runtime\homr-617\**\*.pyc">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>

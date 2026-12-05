@@ -481,7 +481,7 @@ class PageFitTests(SongModelCase):
 
 class CarryingBridge(FakeBridge):
     """A stand-in bridge that, like the pinned one, names its native engines in a table, reports
-    progress and a result under the engine it was asked for, and knows nothing of `homr566`."""
+    progress and a result under the engine it was asked for, and knows nothing of `homr566` or `homr617`."""
 
     def __init__(self, pages: list[Path]) -> None:
         super().__init__(pages)
@@ -537,6 +537,25 @@ class CarriedEngineTests(SongModelCase):
         self.assertTrue((self.directory / "package" / "derived" / song_model.interpretation_key(True)
                          / "performance.json").is_file())
 
+    def test_homr617_runs_on_the_480_path_with_its_own_launcher_and_keeps_its_name(self) -> None:
+        pages = [self.write("p1.musicxml", LOST_BACKUP_PAGE)]
+        source = self.write("song.pdf", "%PDF-1.4 stand-in")
+        bridge = CarryingBridge(pages)
+        errors = io.StringIO()
+        original, sys.stderr = sys.stderr, errors
+        try:
+            status = song_entry.run(["--song-output", str(self.directory / "package"), "--timing-correction",
+                                     "--engine", "homr617", str(source)], bridge)
+        finally:
+            sys.stderr = original
+        self.assertEqual(status, 0)
+        self.assertEqual(bridge.asked, ["homr480"])
+        self.assertEqual(bridge.launched, ("homr617_native.py", "homr617_profile", "HOMR 617"))
+        self.assertEqual(bridge.progress, ["homr617"])
+        self.assertEqual([result.engine for result in bridge.emitted], ["homr617"])
+        recognition = json.loads((self.directory / "package" / "recognition.json").read_text(encoding="utf-8"))
+        self.assertEqual(recognition["engine"], "homr617")
+
     def test_homr480_is_left_exactly_as_the_bridge_has_it(self) -> None:
         pages = [self.write("p1.musicxml", LOST_BACKUP_PAGE)]
         source = self.write("song.pdf", "%PDF-1.4 stand-in")
@@ -553,7 +572,8 @@ class CarriedEngineTests(SongModelCase):
 
 class PinTests(unittest.TestCase):
     def test_pinned_bridge_files_are_unchanged(self) -> None:
-        for name in ("homr465-profile.json", "homr480-profile.json", "homr566-profile.json"):
+        for name in ("homr465-profile.json", "homr480-profile.json", "homr566-profile.json",
+                     "homr617-profile.json"):
             profile = json.loads((BRIDGE_DIRECTORY / name).read_text(encoding="utf-8"))
             for row in profile["bridge_files"]:
                 with self.subTest(profile=name, file=row["path"]):

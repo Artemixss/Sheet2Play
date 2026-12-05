@@ -24,6 +24,7 @@ public sealed class Homr480IntegrationTests
     [InlineData("homr465-profile.json", OmrPipeline.Homr465ProfileSha256)]
     [InlineData("homr480-profile.json", OmrPipeline.Homr480ProfileSha256)]
     [InlineData("homr566-profile.json", OmrPipeline.Homr566ProfileSha256)]
+    [InlineData("homr617-profile.json", OmrPipeline.Homr617ProfileSha256)]
     public void PinsMatchTheShippedProfiles(string profile, string expected)
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);

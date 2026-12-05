@@ -24,13 +24,14 @@ public sealed class Homr566IntegrationTests
     }
 
     [Fact]
-    public void Homr566IsTheDefaultAndHomr480TheSecondary()
+    public void Homr566IsTheDefaultAndHomr617TheOtherChoice()
     {
-        Assert.Equal([OmrEngine.Homr566, OmrEngine.Homr480], OmrEngines.Offered);
-        Assert.Equal(OmrEngine.Homr480, OmrEngines.ToOffered(OmrEngine.Homr480));
+        Assert.Equal([OmrEngine.Homr566, OmrEngine.Homr617], OmrEngines.Offered);
+        Assert.Equal(OmrEngine.Homr617, OmrEngines.ToOffered(OmrEngine.Homr617));
+        Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr480));
         Assert.Equal(OmrEngine.Homr566, OmrEngines.ToOffered(OmrEngine.Homr465));
-        Assert.Equal(OmrEngine.Homr480, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr566));
-        Assert.Equal("Retry HOMR 480", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Homr566));
+        Assert.Equal(OmrEngine.Homr617, OmrRecoveryPolicy.GetAlternateEngine(OmrEngine.Homr566));
+        Assert.Equal("Retry HOMR 617", OmrRecoveryPolicy.GetAlternateLabel(OmrEngine.Homr566));
         Assert.Equal("Retry HOMR 566", OmrRecoveryPolicy.GetSameEngineLabel(OmrEngine.Homr566));
         Assert.Contains(OmrRecoveryAction.RetryWithHomr, OmrRecoveryPolicy.GetActions(OmrEngine.Homr566));
     }

@@ -497,6 +497,7 @@ internal static partial class Program
 		{
 			string engine = shown.Engine switch
 			{
+				OmrEngine.Homr617 => "HOMR 617",
 				OmrEngine.Homr566 => "HOMR 566",
 				OmrEngine.Homr480 => "HOMR 480",
 				OmrEngine.Homr465 => "HOMR 465",

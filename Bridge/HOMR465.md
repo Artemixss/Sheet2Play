@@ -1,9 +1,8 @@
 # Pinned HOMR 465 runtime
 
-Since 2026-10-19 HOMR 480 is the default engine and HOMR465 the secondary one. Since
-2026-10-20 they are the only engines the home screen offers: 480's error screen offers 465,
-and 465's offers 480. HOMR426 and Zeus stay in the backend for their cached songs.
-The 480 runtime is described [below](#homr-480).
+The home screen offers [HOMR 566](#homr-566), the default, and [HOMR 617](#homr-617); each
+one's error screen offers the other. HOMR 480, 465, 426 and Zeus stay in the backend for their
+cached songs. The 480 runtime is described [below](#homr-480).
 
 `homr465-profile.json` pins local source revision
 `33baa326900faa12702df8c4bdcbea034a3d6a34`, the 465 FP16 encoder/decoder, segmentation
@@ -106,7 +105,7 @@ and pitch from 0.958 to 0.973, with occasional large single-score losses; see th
 
 ## HOMR 566
 
-The default engine since 2026-11-14, with 480 the secondary. `homr566-profile.json` pins
+The default engine since 2026-11-14. `homr566-profile.json` pins
 upstream main `72fdfa85e59933abb84e5ac2815e5918b28c48d6` with open PR #224 applied and this repository's exporter
 change `waitfit` (the profile names the revision `…-pr224-waitfit`), checkpoint 566's FP16 encoder and decoder, and the shipped
 segnet 308 FP16, with 465's settings, threads, dependencies and no-title policy. The runtime
@@ -145,3 +144,32 @@ the waits of a too-long measure whose removal brings it closer to the time signa
 same 60 scores, from the same decoded symbols, onset F1 with the timing fix went from 0.708
 to 0.741 and pitch F1 stayed 0.978 (`score-waitfit-60.json` in the receipts folder). Songs
 converted with the earlier 566 identity convert again.
+
+## HOMR 617
+
+Offered beside 566 since 2026-12-05, in place of 480 ("add 617 as a new engine alongside 566
+and 480 remove 480"); 566 stays the default. `homr617-profile.json` pins upstream main
+`684dfba51cb2eecbabb17c57b4159525ac1f111f` with `waitfit` ported to its new exporter
+(`homr/music_xml/builder.py` and `tokens.py`; the revision is `…-waitfit`), checkpoint 617's FP16
+encoder and decoder, and the shipped segnet 308 FP16, with 465's settings. The runtime lives in
+`.runtime/homr-617`. Besides the two staff relation models, 617 reads time signature digits with
+`numbers_v1`; all three sit in the source tree, are hashed as source files, and are the only
+models `homr617_native.py` lets run off CUDA. `song_entry.py` carries it on the 480 path exactly
+as it carries 566.
+
+Provision it with `Research/omr/homr617_provision.py`, from the candidate
+`homr617-684dfba-waitfit` (receipts in `Research/omr/reports/homr617-comparison/`;
+`Research/omr/homr_617_waitfit.py` builds it). The one difference from the measured candidate
+is that `homr/main.py` loses the research lines that pickle each page's symbols, which change
+nothing in the MusicXML; the provisioner checks that. It also checks that the 465, 480 and 566
+profiles still match their pinned files. After editing `homr617_profile.py`,
+`homr617_native.py` or a shared Bridge file, rerun it and update `Homr617ProfileSha256` in
+`OmrPipeline.cs`.
+
+On the 60 development scores 617 with waitfit and the timing fix scored onset F1 0.806 against
+the app's 566 at 0.741; on the 30 held-out scores 0.816 against 0.788 (interval −0.016 to
++0.102), with pitch F1 level. See the
+[comparison handoff](../Research/omr/reports/homr617-comparison/handoff.md).
+
+The profiles hash Bridge files byte for byte, so `.gitattributes` keeps checkout from changing
+the line ends of the 566 and 617 launcher and profile files.

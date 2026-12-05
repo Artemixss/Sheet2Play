@@ -26,11 +26,12 @@ recognition. The pinned renderer draws every PDF page at 300 DPI, so a page box 
 paper (one Animenz PDF is 41x58 inches) becomes a 217-megapixel image, and HOMR's autocrop runs
 out of memory indexing it. Pages at or below the limit reach HOMR byte for byte as before.
 
-`--engine homr566` is handled here, not in `bridge.py`. The bridge's engine list is in a pinned
-file, and editing it would change the identity of HOMR 465 and 480 and hide every song converted
-with them. So this entry runs the bridge's own HOMR 480 path with HOMR 566's launcher and
-profile in its place, and puts the name `homr566` back on the progress lines, the result and
-the package (`carry_engine`). Every check the bridge makes is made against the 566 profile.
+`--engine homr566` and `--engine homr617` are handled here, not in `bridge.py`. The bridge's
+engine list is in a pinned file, and editing it would change the identity of HOMR 465 and 480
+and hide every song converted with them. So this entry runs the bridge's own HOMR 480 path with
+the engine's own launcher and profile in its place, and puts the engine's name back on the
+progress lines, the result and the package (`carry_engine`). Every check the bridge makes is
+made against that engine's profile.
 """
 
 from __future__ import annotations
@@ -57,7 +58,8 @@ PACKAGE_SCHEMA_VERSION = 1
 MAX_PAGE_PIXELS = 20_000_000
 # Engines the pinned bridge does not name: the engine of its own whose path each one runs on, and
 # the launcher, profile module and log label that take that engine's place.
-CARRIED_ENGINES = {"homr566": ("homr480", ("homr566_native.py", "homr566_profile", "HOMR 566"))}
+CARRIED_ENGINES = {"homr566": ("homr480", ("homr566_native.py", "homr566_profile", "HOMR 566")),
+                   "homr617": ("homr480", ("homr617_native.py", "homr617_profile", "HOMR 617"))}
 
 
 def split_arguments(arguments: Sequence[str]) -> tuple[Path, bool, list[str]]:

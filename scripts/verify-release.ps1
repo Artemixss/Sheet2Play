@@ -270,9 +270,9 @@ if ($unshipped.Count -gt 0) {
     Add-Step 'Runtime assets referenced in C# are shipped' $true "All $($referenced.Count) referenced asset filename(s) present."
 }
 
-# HOMR 566 is the default engine and 480 the secondary; 465 stays for its cached songs. Each ships its own
-# pinned profile.
-foreach ($pinned in @('465', '480', '566')) {
+# HOMR 566 is the default engine and 617 the other choice; 465 and 480 stay for their cached songs. Each
+# ships its own pinned profile.
+foreach ($pinned in @('465', '480', '566', '617')) {
 try {
     $profilePath = Join-Path $OutputPath "Bridge\homr$($pinned)-profile.json"
     $sourceProfile = Join-Path $repoRoot "Bridge\homr$($pinned)-profile.json"

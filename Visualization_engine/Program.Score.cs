@@ -199,7 +199,7 @@ internal static partial class Program
 			songExportRequested = SongExport.MusicXml;
 		}
 		x += 8f * scale;
-		if (DrawPanelAction(ref x, y, height, reconvertEngine == OmrEngine.Homr480 ? "RE-CONVERT · 480" : "RE-CONVERT · 566",
+		if (DrawPanelAction(ref x, y, height, reconvertEngine == OmrEngine.Homr617 ? "RE-CONVERT · 617" : "RE-CONVERT · 566",
 			UiTheme.Warning, OmrEngines.RunsOmr(song.Engine), scale))
 		{
 			reconvertRequested = true;

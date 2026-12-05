@@ -793,19 +793,19 @@ internal static partial class Program
 			PersistTimingCorrection(timingCorrectionEnabled);
 		}
 		float engineCardGap = 16f * scale;
-		// HOMR 566 is the default engine and 480 the secondary. 465, 426 and Zeus are no longer offered
-		// (OmrEngines.Offered); songs converted with them still play from the cache playlist.
+		// HOMR 566 is the default engine and 617 the other choice. 480, 465, 426 and Zeus are no longer
+		// offered (OmrEngines.Offered); songs converted with them still play from the cache playlist.
 		float omrCardWidth = (contentWidth - engineCardGap) / 2f;
 		Rectangle homr566Card = new Rectangle(contentLeft, 194f * scale, omrCardWidth, 64f * scale);
-		Rectangle homr480Card = new Rectangle(contentLeft + omrCardWidth + engineCardGap, 194f * scale, omrCardWidth, 64f * scale);
+		Rectangle homr617Card = new Rectangle(contentLeft + omrCardWidth + engineCardGap, 194f * scale, omrCardWidth, 64f * scale);
 		if (DrawEngineCard(homr566Card, "HOMR 566", "Default recognition model", UiTheme.Lime, selectedEngine == OmrEngine.Homr566))
 		{
 			selectedEngine = OmrEngine.Homr566;
 			PersistEngine(selectedEngine);
 		}
-		if (DrawEngineCard(homr480Card, "HOMR 480", "Secondary model", UiTheme.Lime, selectedEngine == OmrEngine.Homr480))
+		if (DrawEngineCard(homr617Card, "HOMR 617", "Newer model, reads time signatures", UiTheme.Lime, selectedEngine == OmrEngine.Homr617))
 		{
-			selectedEngine = OmrEngine.Homr480;
+			selectedEngine = OmrEngine.Homr617;
 			PersistEngine(selectedEngine);
 		}
 		// PIANO sits between the engine row and the library panels. The piano is a user-adjustable
@@ -1108,6 +1108,7 @@ internal static partial class Program
 		OmrEngine.Homr465 => "465",
 		OmrEngine.Homr480 => "480",
 		OmrEngine.Homr566 => "566",
+		OmrEngine.Homr617 => "617",
 		OmrEngine.Zeus => "ZEUS",
 		OmrEngine.MusicXml => "MXML",
 		OmrEngine.DirectMidi => "MIDI",

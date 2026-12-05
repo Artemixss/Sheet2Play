@@ -16,7 +16,7 @@ internal static partial class Program
             bool timingFix = arguments.Length == 5 && arguments[4] == "--timing-fix";
             if (arguments.Length is not (4 or 5) || (arguments.Length == 5 && arguments[4] != "--timing-fix") ||
                 !Enum.TryParse(arguments[2], true, out OmrEngine engine) ||
-                engine is not (OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.MusicXml))
+                engine is not (OmrEngine.Homr or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.Homr617 or OmrEngine.MusicXml))
                 throw new ArgumentException("Expected input (or manifest), engine, and exclusive evidence directory.");
             string destination = Path.GetFullPath(arguments[3]);
             if (Directory.Exists(destination)) throw new IOException("Evidence directory already exists.");

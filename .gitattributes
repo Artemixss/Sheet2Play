@@ -1,0 +1,7 @@
+# The HOMR profiles hash these Bridge files byte for byte, so checkout must not change their line
+# ends. A merge on 2026-12-04 rewrote the 566 pair with CRLF and broke the 566 profile check.
+Bridge/homr566_native.py -text
+Bridge/homr566_profile.py -text
+Bridge/homr617_native.py -text
+Bridge/homr617_profile.py -text
+Bridge/homr617-profile.json -text

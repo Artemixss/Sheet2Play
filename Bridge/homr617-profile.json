@@ -1,0 +1,370 @@
+{
+  "bridge_files": [
+    {
+      "path": "bridge.py",
+      "sha256": "6445447bfedbd74bb95c712600fe71d766c6bb8a73c07e5e58ca90a17481a1a9"
+    },
+    {
+      "path": "render_pdf.py",
+      "sha256": "0281f504c2f658adccb484317091830616e3bf5c6c692ab788f3a3346a9c5e6d"
+    },
+    {
+      "path": "progress_protocol.py",
+      "sha256": "3918bf5afe37b536d062de9e6d79a79a3d1356c71ca478beda698066011018f7"
+    },
+    {
+      "path": "musicxml_normalizer.py",
+      "sha256": "2e56906636a7164784492ac47c0f0fd628e4f15e172390b58e2792160f819c8e"
+    },
+    {
+      "path": "homr_gpu.py",
+      "sha256": "e0b4c4f95031713c73507d7bc14bee00a10355746a107e49cbdf8999704a4f97"
+    },
+    {
+      "path": "homr465_profile.py",
+      "sha256": "dcd20d9a43245ad07a9494d81e06da6f034ff451c350547a0dd8730650ae9323"
+    },
+    {
+      "path": "homr465_native.py",
+      "sha256": "f60ae94825485bcc47b449eb21377bf623a3807affd1c6c5a5a54a30b8a45aad"
+    },
+    {
+      "path": "homr617_profile.py",
+      "sha256": "c494b717f09fd5e488c795267ae9704e215e1b89f45d55aa6d3c3f3cee66f23a"
+    },
+    {
+      "path": "homr617_native.py",
+      "sha256": "240d72f456f56c32e78cc65aa34eb46c3601b6d92a9551564343efc50d5554ad"
+    },
+    {
+      "path": "guarded_execution.py",
+      "sha256": "691aed89121967b592eb105412d55746cc8c2018851e093f8ac7463e3b7936ac"
+    },
+    {
+      "path": "guarded_worker.py",
+      "sha256": "27a53ce5cb4bff58b55fc405aabbb327cc3ee2f46139a14eec510cc3a98786d2"
+    },
+    {
+      "path": "execution_safety/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "execution_safety/execution_resources.py",
+      "sha256": "63ffad9eb9766c70c40ce9636a8986370f6e4aaa06e59678953ccfe0130f46d2"
+    },
+    {
+      "path": "execution_safety/safety_policy.py",
+      "sha256": "b20b2d6b82e8b54958874241898430dcbe7a3b435f421d3e3a253aed3cf254d8"
+    },
+    {
+      "path": "execution_safety/windows_job.py",
+      "sha256": "e9ccdcca7f64e364d7b52f75ae899b922cdadcf60bf2e0ea8aeaaa4bedb25358"
+    }
+  ],
+  "inter_op_threads": 1,
+  "model_revision": "617-b37c78a93962ecd3b4d64c17c1e4e9452e695497-fp16",
+  "models": {
+    "encoder": {
+      "path": "models/encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497_fp16.onnx",
+      "sha256": "a61d3617e62845aa32622794c614c57e336b60e58efeae7febf3ab5f44e8c90a"
+    },
+    "decoder": {
+      "path": "models/decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497_fp16.onnx",
+      "sha256": "abbab5a99dec0b45b8d519419c08ebcfcc27947bbf96977d4262fa7811cea21a"
+    },
+    "segnet": {
+      "path": "models/segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f_fp16.onnx",
+      "sha256": "60f495496cb41473c0521d0811d8f44b9d5cff892d287974a8aebb3eaee2fa83"
+    }
+  },
+  "package_versions": {
+    "Pillow": "12.3.0",
+    "music21": "10.5.0",
+    "numpy": "2.4.6",
+    "nvidia-cublas-cu12": "12.9.2.10",
+    "nvidia-cuda-nvrtc-cu12": "12.9.86",
+    "nvidia-cuda-runtime-cu12": "12.9.79",
+    "nvidia-cudnn-cu12": "9.25.1.1",
+    "nvidia-cufft-cu12": "11.4.1.4",
+    "nvidia-curand-cu12": "10.3.10.19",
+    "nvidia-nvjitlink-cu12": "12.9.86",
+    "onnxruntime-gpu": "1.24.1",
+    "opencv-python-headless": "4.14.0.94",
+    "psutil": "7.2.2",
+    "pypdfium2": "5.13.0",
+    "rapidocr": "3.9.2",
+    "requests": "2.34.2",
+    "typing_extensions": "4.16.0"
+  },
+  "pdf_dpi": 300,
+  "processing": {
+    "coreml_encoder": false,
+    "enable_cache": false,
+    "enable_debug": true,
+    "read_staff_positions": false,
+    "segnet_use_gpu": true,
+    "selected_staff": -1,
+    "title_detection": false,
+    "transformer_use_gpu": true,
+    "write_staff_positions": true
+  },
+  "provider": "CUDAExecutionProvider",
+  "runtime_directory": ".runtime/homr-617",
+  "schema_version": 1,
+  "source_files": [
+    {
+      "path": "source/LICENSE",
+      "sha256": "a6de0dc64ada3b5141517c0167b109dfc2adb3d1d8b27ff1745f337331b2a5f4"
+    },
+    {
+      "path": "source/homr/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source/homr/autocrop.py",
+      "sha256": "807750bf7cc3011a498746f43045eaa973c6235c42327c2db91e821afba23694"
+    },
+    {
+      "path": "source/homr/bar_line_detection.py",
+      "sha256": "333da48ee18c7207eb5c9463c6a67d04a4fbec9c32e6df849c2d739429ca4129"
+    },
+    {
+      "path": "source/homr/bounding_boxes.py",
+      "sha256": "08cdb890eab33c243ee7d9c6c9291205e4bc59c6337ce832aad63db9f16d67f4"
+    },
+    {
+      "path": "source/homr/circle_of_fifths.py",
+      "sha256": "21e492002c2be3b3444f955f93c77568f15e3225f38e43b5d15ca880827b3cdb"
+    },
+    {
+      "path": "source/homr/color_adjust.py",
+      "sha256": "01d971bded1397042bfa76ab9d691e6a3e6bf9bb4283f9d1dab382b0088d96fc"
+    },
+    {
+      "path": "source/homr/constants.py",
+      "sha256": "36fdf41a43c975e7ed381df941f7db819537b47a91ca68670f2ee5f98e4cfe02"
+    },
+    {
+      "path": "source/homr/debug.py",
+      "sha256": "49fc4c8717c3dc91144be546a524b24cfd88ae452cf46310f90f9559b42d66c6"
+    },
+    {
+      "path": "source/homr/download_utils.py",
+      "sha256": "f2cd05ee4f03092da4135ed67404b6c2d3dd0048a41f8e7f3779a859a7b9a925"
+    },
+    {
+      "path": "source/homr/find_peaks.py",
+      "sha256": "5da0cc8391d4de9ee041bae524855f06ed506255f9b4e45f8585c1f1331f54f9"
+    },
+    {
+      "path": "source/homr/image_utils.py",
+      "sha256": "b293ffad901fee69e11fcee672f2fc7aa61a44216143b95b8a916655400eea06"
+    },
+    {
+      "path": "source/homr/main.py",
+      "sha256": "4576833cc363d3b41f55777818c81f29b4c694c25bf1b0565ade9c91fadefc44"
+    },
+    {
+      "path": "source/homr/model.py",
+      "sha256": "e0f3ed372c2a4d10405430bf1517299a85fbb5fb544c86cdb9235caaec427620"
+    },
+    {
+      "path": "source/homr/music_xml/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source/homr/music_xml/accidentals.py",
+      "sha256": "295c5f72190d63536c3ce2ff2abbb6a9dc66ff2aae693e9adde09b514bdfd71b"
+    },
+    {
+      "path": "source/homr/music_xml/builder.py",
+      "sha256": "f1fa205ccaf7e0807fdfc1d53bc72bfcaaada793a2f6434471c6e828a702c80a"
+    },
+    {
+      "path": "source/homr/music_xml/mapping.py",
+      "sha256": "953b858e7356e12f7d855e5df2ab9b7e41afb271cbc28b92e3e42d8f087c7d3f"
+    },
+    {
+      "path": "source/homr/music_xml/model.py",
+      "sha256": "7f20314e9103c4aacd04babe4842f72f1180841c6655640af9a1a3aae217ab54"
+    },
+    {
+      "path": "source/homr/music_xml/passes.py",
+      "sha256": "a2d082280888199c91d1c26b0369e1b4049d25a928ec833df89d2d341592f33d"
+    },
+    {
+      "path": "source/homr/music_xml/reader.py",
+      "sha256": "209e8c725653f99c38748cca7447e985c6b15471955e56a037cecaf263eadb73"
+    },
+    {
+      "path": "source/homr/music_xml/tokens.py",
+      "sha256": "0839f20bc7ffca036ba245cc998bc02b0f11df51e2c4ae47c3e3186000934767"
+    },
+    {
+      "path": "source/homr/music_xml/tuplets.py",
+      "sha256": "b0c4a6c3300f7c6ffc7e6744204bdd1ddda07b9be68666276091ed9b2d946b90"
+    },
+    {
+      "path": "source/homr/music_xml/writer.py",
+      "sha256": "a9426e5a2d0be5f393f422a39f65627ef7f00be9ffffb59ba63d802dde5e3ff2"
+    },
+    {
+      "path": "source/homr/music_xml_generator.py",
+      "sha256": "f0f46d5cd861bd9ea97bf9a810f04234b7ea4f0e796925443d1dc5a7597b2e42"
+    },
+    {
+      "path": "source/homr/noise_filtering.py",
+      "sha256": "0752bba4acca214407408b8f4e4f0540893e07a288f1272f3bfbd4395eca724b"
+    },
+    {
+      "path": "source/homr/note_detection.py",
+      "sha256": "4931ef8c6bf9a7715639c0c7b7d53db4d959c974505b54aa6490f676c4325fff"
+    },
+    {
+      "path": "source/homr/number_recognition.py",
+      "sha256": "6fe772290605e11b0c027d1fd88ac9f86d5839fec0381a48fb8d596f67a6b2e5"
+    },
+    {
+      "path": "source/homr/number_recognition/numbers_v1.onnx",
+      "sha256": "9631b7de3c1300f1388d1580d1ed455a9bf19bf4c65be68c16da93ee5b4f8f48"
+    },
+    {
+      "path": "source/homr/onnx_providers.py",
+      "sha256": "19d99dd72da59e6d1a4081f4f399fc46950c6d519c84804f0f1b77f45803eb7c"
+    },
+    {
+      "path": "source/homr/pdf_utils.py",
+      "sha256": "ac71d8dd0bef1fd1c7607560eb9dfa54187bae8b475c2e8a5e033ea1862c6a27"
+    },
+    {
+      "path": "source/homr/point_mapping.py",
+      "sha256": "cce31c7e1e4d228641cb6503168c59d7e22371e5a361aec8a8029f576a07ad42"
+    },
+    {
+      "path": "source/homr/relieur.py",
+      "sha256": "42b8397063156993f130d0190a12ddf4c0c194b7f45bfa9f3d9a9f29f5620a16"
+    },
+    {
+      "path": "source/homr/resize.py",
+      "sha256": "cc2ff7992ed5c2473529ab686912be8148c2a28059683362a6a346424cc97906"
+    },
+    {
+      "path": "source/homr/segmentation/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source/homr/segmentation/config.py",
+      "sha256": "735c9ef5b30b9737221ca0ef31b4c28b04ee865f9885510da31fcad2c59df147"
+    },
+    {
+      "path": "source/homr/segmentation/inference_segnet.py",
+      "sha256": "e900cb5e9f8cf4e998db95483206f1671a937b3c5366d9dabe2a57ed72472e80"
+    },
+    {
+      "path": "source/homr/simple_logging.py",
+      "sha256": "0a289e6deb8d55e0bcd709f4651246a417efb744447a9340b3cd5eb5669271ed"
+    },
+    {
+      "path": "source/homr/staff_detection.py",
+      "sha256": "5a972ae2f026b3df4253f8acf95a92558c179f8d0a8ba482332d4ecb73cbadbb"
+    },
+    {
+      "path": "source/homr/staff_dewarping.py",
+      "sha256": "18341394332bc945e8402492bb96285aa51938d4a52b5fae55bbfe4256aa486b"
+    },
+    {
+      "path": "source/homr/staff_parsing.py",
+      "sha256": "675d68fe91fb5148bf6c0fd6fc96659fa5e772210fe1cb3e2cf739650fbf77cb"
+    },
+    {
+      "path": "source/homr/staff_parsing_tromr.py",
+      "sha256": "96456c2feb7c306dd056e5ab59f170b4a19bbee7d22fa214965856cfe85669e4"
+    },
+    {
+      "path": "source/homr/staff_position_save_load.py",
+      "sha256": "5e44ada123fa9dd65fadf0fa684db2cce8468cdeba880f9dfb9367e20f175fb0"
+    },
+    {
+      "path": "source/homr/staff_regions.py",
+      "sha256": "2262137a960b9869bee11e2a93d03f59a4da05af79d4aa09ed5338c3296c92f0"
+    },
+    {
+      "path": "source/homr/staff_relations.py",
+      "sha256": "475a222087fbeb24c0e93a74497db687ba216b918b36f719b33340c56eb889a7"
+    },
+    {
+      "path": "source/homr/staff_relations/staff_pieces_h1-165e413e0edb2d8d2486e2bface8f345e6641ec9.onnx",
+      "sha256": "24c77f647cb0f8f01480089c2f43648c7aead76e75d0ab26667445f3e2fd3f65"
+    },
+    {
+      "path": "source/homr/staff_relations/staff_relations_pdmx2-cc40992a36690003f7ed2bebe197016f19242fa6.onnx",
+      "sha256": "893336b40287303b335b3c9ff9c678316e6f00d95e87973fe12cd0e4d0b2a582"
+    },
+    {
+      "path": "source/homr/system_repair.py",
+      "sha256": "ff9a8c57106532503168a28ab2ed771f09fb21a2202ed9271554503d2ace7efe"
+    },
+    {
+      "path": "source/homr/title_detection.py",
+      "sha256": "75a543a388b169a9ad726381b62f6d78b028b5e00f7916111d33e702407027ea"
+    },
+    {
+      "path": "source/homr/transformer/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source/homr/transformer/configs.py",
+      "sha256": "daecb3b088848250d886dd40ec0814289c76885b7aebbc3c263b74a69f34ac79"
+    },
+    {
+      "path": "source/homr/transformer/decoder_inference.py",
+      "sha256": "8f91d0062bbd90687fa4c4e7abcd8ebe6fec250b013789b1121de6a4b50d7323"
+    },
+    {
+      "path": "source/homr/transformer/encoder_inference.py",
+      "sha256": "9fe628622b32c1e5d9cec47c0138a67e43ad6220071e9d153ba29afb8868eb72"
+    },
+    {
+      "path": "source/homr/transformer/staff2score.py",
+      "sha256": "ef6bc035a497c440b52f4d31b2757361a97dcc91ad1c7656d1fda7649a319e0c"
+    },
+    {
+      "path": "source/homr/transformer/tokenizer_lift.json",
+      "sha256": "acebcd85936f2d2c4b8d67c2a90bb487a327e7eeca3b889896469f34d5157f85"
+    },
+    {
+      "path": "source/homr/transformer/tokenizer_note.json",
+      "sha256": "be294c8adb4febeb93a1e257c7aa35ac34e5298071afa8f2af8d1cf5a33eae20"
+    },
+    {
+      "path": "source/homr/transformer/tokenizer_pitch.json",
+      "sha256": "66ce099b2d3fcbdf7269d2600198628af8548bd410ec6a9ac478db7007ec9933"
+    },
+    {
+      "path": "source/homr/transformer/tokenizer_rhythm.json",
+      "sha256": "3e64ccafd628436439e664aac40ea3820982cbd90171c9895d2c7cf2b9efb76e"
+    },
+    {
+      "path": "source/homr/transformer/utils.py",
+      "sha256": "4ac26b2a45b94c573c7c1b5d261f8ef49986c18fad508d0cc295812307d340da"
+    },
+    {
+      "path": "source/homr/transformer/vocabulary.py",
+      "sha256": "7dfe47638e791c4e588826573010e943df470188dc7a655cdac4c71ded9682f1"
+    },
+    {
+      "path": "source/homr/triplet_restoration.py",
+      "sha256": "b167a834268db8ee89eb79e4d1f3e21cd2eec9257173a2f581823ee78c752726"
+    },
+    {
+      "path": "source/homr/type_definitions.py",
+      "sha256": "f98c9ac820aae6c81b384c676a9c7848093723756c2f3628f8950c97a18fa3bb"
+    },
+    {
+      "path": "source/pyproject.toml",
+      "sha256": "c3c2ac3bf8af03604d657061d6340615d655b77f8c10f901edd481113ef51610"
+    }
+  ],
+  "source_revision": "684dfba51cb2eecbabb17c57b4159525ac1f111f-waitfit",
+  "threads": 8
+}
