@@ -34,6 +34,13 @@ public static class OmrEngines
     /// <summary>The engine a stored choice converts with: an offered one as it is, anything else HOMR 566.</summary>
     public static OmrEngine ToOffered(OmrEngine engine) => engine == OmrEngine.Homr617 ? engine : OmrEngine.Homr566;
 
+    /// <summary>
+    /// Whether the cache playlist lists songs converted with this engine. HOMR 480's songs were taken
+    /// off it on 2026-12-05 at the user's request ("delete the 480 from that playlist"), and the
+    /// library was converted with HOMR 617 instead; their caches stay on disk and still load.
+    /// </summary>
+    public static bool ShownInPlaylist(OmrEngine engine) => engine != OmrEngine.Homr480;
+
     /// <summary>True for the engines that read a score image, as opposed to importing a file.</summary>
     public static bool RunsOmr(OmrEngine engine) =>
         engine is OmrEngine.Homr or OmrEngine.Zeus or OmrEngine.Homr465 or OmrEngine.Homr480 or OmrEngine.Homr566 or OmrEngine.Homr617;

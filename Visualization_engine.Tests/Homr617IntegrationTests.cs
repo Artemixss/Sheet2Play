@@ -33,6 +33,16 @@ public sealed class Homr617IntegrationTests
         Assert.Equal("Retry HOMR 617", OmrRecoveryPolicy.GetSameEngineLabel(OmrEngine.Homr617));
     }
 
+    [Fact]
+    public void ThePlaylistListsEveryEngineButHomr480()
+    {
+        Assert.False(OmrEngines.ShownInPlaylist(OmrEngine.Homr480));
+        Assert.True(OmrEngines.ShownInPlaylist(OmrEngine.Homr566));
+        Assert.True(OmrEngines.ShownInPlaylist(OmrEngine.Homr617));
+        Assert.True(OmrEngines.ShownInPlaylist(OmrEngine.Homr465));
+        Assert.True(OmrEngines.ShownInPlaylist(OmrEngine.MusicXml));
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("wrong", OmrPipeline.Homr617ProfileSha256)]

@@ -955,6 +955,7 @@ internal static partial class Program
 
 	private static CachedSongEntry? DrawCacheLibraryPanel(Rectangle panel, IReadOnlyList<CachedSongEntry> entries, ref int scrollOffset, ref OmrEngine? engineFilter, LibrarySearchState search, float scale)
 	{
+		entries = entries.Where(static entry => OmrEngines.ShownInPlaylist(entry.RecentSong.Engine)).ToArray();
 		string query = search.Get(LibraryColumn.Cache);
 		IReadOnlyList<CachedSongEntry> matches = FilterLibrary(entries, query, static entry => entry.RecentSong.DisplayName);
 		DrawLibraryHeader(panel, "CACHE PLAYLIST", FormatLibraryCount(entries.Count, matches.Count, "ready"), UiTheme.Lime, scale);
