@@ -249,6 +249,21 @@ internal static partial class Program
 		OmrEngine? cacheEngineFilter = null;
 		IReadOnlyList<MidiLibraryEntry> midiLibrary = SongCache.GetMidiLibrary();
 		int midiScrollOffset = 0;
+		// Listing the cached songs loads every one of them, seconds on a large library, so after
+		// startup the lists are rebuilt off the render thread and the old ones stay on screen
+		// until the new ones are ready.
+		Task<LibraryLists>? libraryRefresh = null;
+		bool libraryRefreshAgain = false;
+		void RequestLibraryRefresh()
+		{
+			if (libraryRefresh is { IsCompleted: false })
+			{
+				libraryRefreshAgain = true;
+				return;
+			}
+			bool timing = timingCorrectionEnabled;
+			libraryRefresh = Task.Run(() => ReadLibraryLists(timing));
+		}
 		LibrarySearchState librarySearch = new LibrarySearchState();
 		bool sliderDragging = false;
 		bool resumeAfterSlider = false;
@@ -354,6 +369,23 @@ internal static partial class Program
 			// Before Update(), so it reads a freshly anchored position. No-ops until a song has
 			// been loaded, since the synth engine is built per song.
 			audioOutput.Pump();
+			if (libraryRefresh is { IsCompleted: true } finishedRefresh)
+			{
+				libraryRefresh = null;
+				if (finishedRefresh.IsCompletedSuccessfully)
+				{
+					(pdfLibrary, cachedSongs, midiLibrary) = finishedRefresh.Result;
+				}
+				else
+				{
+					Console.Error.WriteLine($"[LIBRARY] Refresh failed: {finishedRefresh.Exception?.GetBaseException().Message}");
+				}
+				if (libraryRefreshAgain)
+				{
+					libraryRefreshAgain = false;
+					RequestLibraryRefresh();
+				}
+			}
 			OmrProgress progress;
 			while (progressQueue.TryTake(out progress) && progress is not null)
 			{
@@ -402,9 +434,7 @@ internal static partial class Program
 							sliderDragging = false;
 							exception = null;
 							message = null;
-							pdfLibrary = SongCache.GetPdfLibrary();
-							cachedSongs = SongCache.GetCachedSongs(timingCorrectionEnabled);
-							midiLibrary = SongCache.GetMidiLibrary();
+							RequestLibraryRefresh();
 							state = GameState.Playing;
 						}
 					}
@@ -480,9 +510,7 @@ internal static partial class Program
 				}
 				if (refreshRequested)
 				{
-					pdfLibrary = SongCache.GetPdfLibrary();
-					cachedSongs = SongCache.GetCachedSongs(timingCorrectionEnabled);
-					midiLibrary = SongCache.GetMidiLibrary();
+					RequestLibraryRefresh();
 					// So a piano installed while the app is open shows up without a restart.
 					RefreshInstalledPianos();
 					pdfScrollOffset = 0;
@@ -493,7 +521,7 @@ internal static partial class Program
 				if (timingCorrectionChanged)
 				{
 					timingCorrectionChanged = false;
-					cachedSongs = SongCache.GetCachedSongs(timingCorrectionEnabled);
+					RequestLibraryRefresh();
 				}
 				if (loadRequest is not null)
 				{
@@ -535,7 +563,7 @@ internal static partial class Program
 					if (tempoMapsEdited)
 					{
 						tempoMapsEdited = false;
-						cachedSongs = SongCache.GetCachedSongs(timingCorrectionEnabled);
+						RequestLibraryRefresh();
 					}
 					state = GameState.WaitingForFile;
 				}
@@ -1818,6 +1846,12 @@ internal static partial class Program
 	private static SoundFontStatus? installedSoundFont;
 
 	private const string YdpAttribution = "YDP Grand Piano by FreePats, CC BY 3.0";
+
+	private sealed record LibraryLists(IReadOnlyList<PdfLibraryEntry> Pdf, IReadOnlyList<CachedSongEntry> Cached,
+		IReadOnlyList<MidiLibraryEntry> Midi);
+
+	private static LibraryLists ReadLibraryLists(bool timingCorrection) =>
+		new(SongCache.GetPdfLibrary(), SongCache.GetCachedSongs(timingCorrection), SongCache.GetMidiLibrary());
 
 	private static void RefreshInstalledPianos()
 	{
