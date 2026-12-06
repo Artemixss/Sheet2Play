@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -122,6 +123,83 @@ class TimingCorrectionTests(unittest.TestCase):
             self.assertIs(fake_bridge.normalize_musicxml, original)
             timing_correction.main(["--engine", "homr", "a.pdf"])
             self.assertIsNot(fake_bridge.normalize_musicxml, original)
+
+
+def run_of(staff: int, values: list[Fraction], xs: list[int] | None = None) -> list[timing_correction.Item]:
+    """A voice of consecutive notes with the given values from beat 0, with page positions."""
+    items, at = [], Fraction(0)
+    for index, value in enumerate(values):
+        items.append(timing_correction.Item((staff, 0), at, value, None if xs is None else xs[index], True))
+        at += value
+    return items
+
+
+def onsets_of(placed, items, staff: int) -> list[Fraction]:
+    return [placed[index][0] for index, item in enumerate(items) if item.voice[0] == staff]
+
+
+class SquashRepairTests(unittest.TestCase):
+    """`repair_bar`, the port of the frozen research method `knee` (`Research/omr/squash_repair.py`)."""
+
+    def test_a_bar_that_fits_or_is_not_played_shorter_is_left_alone(self) -> None:
+        items = run_of(0, [Fraction(1)] * 4)
+        unchanged = [(item.offset, item.duration) for item in items]
+        self.assertEqual(timing_correction.repair_bar(items, Fraction(4), Fraction(4)), unchanged)
+        self.assertEqual(timing_correction.repair_bar(items, Fraction(4), Fraction(5)), unchanged)
+
+    def test_a_voice_that_fits_lends_its_onsets_to_the_voice_that_does_not(self) -> None:
+        # Left hand: quarter, three triplet eighths read as plain eighths, two quarters (4.5 for 4).
+        # The right hand fits; its quarters stand where the left hand's beats stand on the page.
+        right = run_of(0, [Fraction(1)] * 4, [100, 200, 300, 400])
+        left = run_of(1, [Fraction(1)] + [Fraction(1, 2)] * 3 + [Fraction(1)] * 2, [101, 199, 233, 266, 302, 400])
+        placed = timing_correction.repair_bar(right + left, Fraction(9, 2), Fraction(4))
+        self.assertEqual(onsets_of(placed, right + left, 1),
+                         [Fraction(0), Fraction(1), Fraction(4, 3), Fraction(5, 3), Fraction(2), Fraction(3)])
+        self.assertEqual(onsets_of(placed, right + left, 0), [Fraction(0), Fraction(1), Fraction(2), Fraction(3)])
+
+    def test_the_excess_comes_out_of_the_one_step_the_page_shows_short(self) -> None:
+        # 5057851 bar 10 on HOMR 566, simplified: triplet eighths about 40 px apart; the note on beat
+        # 2 was read two quarters long, yet stands 39 px from the next one.
+        onsets = [Fraction(value, 3) for value in (0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16)]
+        xs = [1378, 1419, 1458, 1498, 1537, 1581, 1626, 1665, 1705, 1745, 1784, 1824]
+        ends = onsets[1:] + [Fraction(17, 3)]
+        right = [timing_correction.Item((0, 0), onset, end - onset, x, True) for onset, end, x in zip(onsets, ends, xs)]
+        placed = timing_correction.repair_bar(right, Fraction(17, 3), Fraction(4))
+        self.assertEqual([start for start, _ in placed], [Fraction(value, 3) for value in range(12)])
+        self.assertEqual(placed[6], (Fraction(2), Fraction(1, 3)))  # keeps its start, loses the excess
+
+    def test_without_a_step_to_blame_only_the_notes_past_the_bar_line_move(self) -> None:
+        # Quarters 120 px apart and eighths 60 px apart, half a quarter too long somewhere the page
+        # does not show: no step reads as shorter, so only the note on the bar line moves.
+        onsets = [Fraction(0), Fraction(1), Fraction(2), Fraction(5, 2), Fraction(3), Fraction(7, 2), Fraction(4)]
+        ends = onsets[1:] + [Fraction(9, 2)]
+        xs = [100, 220, 340, 400, 460, 520, 580]
+        voice = [timing_correction.Item((0, 0), onset, end - onset, x, True) for onset, end, x in zip(onsets, ends, xs)]
+        reference = [(value, distance) for _, value, distance in timing_correction.gaps(voice)]
+        self.assertIsNone(timing_correction.knee(voice, reference, Fraction(9, 2), Fraction(4)))
+        placed = timing_correction.repair_bar(voice, Fraction(9, 2), Fraction(4))
+        self.assertEqual([start for start, _ in placed][:6], onsets[:6])
+        self.assertEqual(placed[6], (Fraction(15, 4), Fraction(1, 4)))
+
+    def test_a_note_tied_over_the_bar_line_does_not_make_its_voice_over_long(self) -> None:
+        left = run_of(1, [Fraction(2), Fraction(6)])  # a half note, then one tied into the next bar
+        self.assertTrue(timing_correction.fits(left, Fraction(5), Fraction(4)))
+        right = run_of(0, [Fraction(1)] * 5)
+        placed = timing_correction.repair_bar(right + left, Fraction(5), Fraction(4))
+        self.assertEqual(placed[5:], [(Fraction(0), Fraction(2)), (Fraction(2), Fraction(6))])
+
+    def test_through_is_piecewise_linear_and_keeps_distance_past_the_last_point(self) -> None:
+        points = [(Fraction(0), Fraction(0)), (Fraction(3, 2), Fraction(1)), (Fraction(5), Fraction(4))]
+        self.assertEqual(timing_correction.through(points, Fraction(3, 4)), Fraction(1, 2))
+        self.assertEqual(timing_correction.through(points, Fraction(5)), Fraction(4))
+        self.assertEqual(timing_correction.through(points, Fraction(6)), Fraction(5))
+
+    def test_page_positions_are_read_from_homrs_comments_without_moving_anything(self) -> None:
+        text = ("<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration>"
+                "<!-- imgpos: 120, 45 --></note><note><rest/><duration>1</duration></note>")
+        self.assertEqual(timing_correction.positioned_text(text),
+                         '<note default-x="120"><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration>'
+                         "</note><note><rest/><duration>1</duration></note>")
 
 
 if __name__ == "__main__":

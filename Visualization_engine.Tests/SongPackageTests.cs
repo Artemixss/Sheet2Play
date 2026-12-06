@@ -362,6 +362,55 @@ public sealed class SongPackageTests
         Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(Path.Combine(package, "source.musicxml")));
     }
 
+    [Fact]
+    public void TheInterpreterRepairsSquashedBarsOnlyForTheEnginesItWasMeasuredOn()
+    {
+        string bridge = OmrPipeline.DefaultBridgeDirectory;
+        using TemporaryDirectory temporary = new();
+        string page = temporary.CreateFile("page-0001.musicxml", OverReadPage);
+        // The timing fix plays measure 2 two beats long; repaired, its last quarter keeps half a beat.
+        foreach ((OmrEngine engine, double duration) in new[]
+                 { (OmrEngine.Homr566, 0.5), (OmrEngine.Homr617, 0.5), (OmrEngine.Homr480, 1.0) })
+        {
+            string python = OmrPipeline.ResolveEnginePythonExecutable(Path.Combine(bridge, "bridge.py"), engine);
+            if (!File.Exists(python))
+            {
+                return;
+            }
+            string output = Path.Combine(temporary.Path, engine.ToString());
+            SongInterpreter.Run(bridge, engine, [page], imported: false, timingCorrection: true, output);
+            using JsonDocument performance = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "performance.json")));
+            JsonElement last = performance.RootElement.GetProperty("notes").EnumerateArray()
+                .Single(note => note.GetProperty("midi").GetInt32() == 67);
+            Assert.Equal(duration, last.GetProperty("duration").GetDouble());
+        }
+    }
+
+    // 2/4, with HOMR's page positions. Measure 2's upper voice reads an extra quarter.
+    private const string OverReadPage = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <score-partwise version="4.0">
+          <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+          <part id="P1">
+            <measure number="1">
+              <attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time>
+                <clef><sign>G</sign><line>2</line></clef></attributes>
+              <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><!-- imgpos: 40, 50 --></note>
+            </measure>
+            <measure number="2">
+              <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><!-- imgpos: 100, 50 --></note>
+              <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><!-- imgpos: 200, 50 --></note>
+              <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><!-- imgpos: 300, 50 --></note>
+              <backup><duration>3</duration></backup>
+              <note><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>2</voice><!-- imgpos: 100, 50 --></note>
+            </measure>
+            <measure number="3">
+              <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><!-- imgpos: 400, 50 --></note>
+            </measure>
+          </part>
+        </score-partwise>
+        """;
+
     private const string RepeatScore = """
         <?xml version="1.0" encoding="UTF-8"?>
         <score-partwise version="4.0">

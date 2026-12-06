@@ -214,7 +214,7 @@ def write_package(staging: Path, output: Path, *, engine: str, source: Path, kin
     summary: dict[str, Any] = {"path": str(output), "interpretation_key": key}
     try:
         performance = song_model.write_song(sources, staging / "derived" / key, kind=kind,
-                                            timing_correction_enabled=timing)
+                                            timing_correction_enabled=timing, engine=engine)
         summary["features"] = performance["features"]
     except Exception as error:  # noqa: BLE001 - the pages are kept so it can be interpreted again
         shutil.rmtree(staging / "derived", ignore_errors=True)

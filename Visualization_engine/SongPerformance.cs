@@ -630,6 +630,9 @@ public static class SongInterpreter
         if (timingCorrection && !imported)
         {
             startInfo.ArgumentList.Add("--timing-correction");
+            // The interpreter repairs squashed bars only for the engines it was measured on.
+            startInfo.ArgumentList.Add("--engine");
+            startInfo.ArgumentList.Add(OmrPipeline.GetEngineName(engine));
         }
         if (imported)
         {

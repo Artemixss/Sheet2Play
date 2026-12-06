@@ -21,7 +21,7 @@ the pinned normalizer's own parsing and stitching functions, and the timing fix'
 the pinned runtimes keep their identity. Interpretations are keyed by `interpretation_key`
 instead, which hashes this file and, when the fix is on, `timing_correction.py`.
 
-    song_model.py --output DIR [--timing-correction] PAGE.musicxml [PAGE.musicxml ...]
+    song_model.py --output DIR [--timing-correction] [--engine ENGINE] PAGE.musicxml [PAGE.musicxml ...]
     song_model.py --output DIR --score SCORE.mxl
 
 writes `performance.json` (schema 3, described in `interpret`) and `score.musicxml` to DIR.
@@ -36,6 +36,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ElementTree
 import zipfile
@@ -475,7 +476,9 @@ def _note_order(note: PageNote) -> tuple:
     return (note.start, note.part, note.voice, note.midi, note.staff, note.duration)
 
 
-def read_page(path: Path, name: str | None = None) -> Page:
+def read_page(path: Path, name: str | None = None, positions: bool = False) -> Page:
+    """One page. With `positions`, a HOMR page is parsed with each note's page position
+    (`timing_correction.positioned_text`), which the squash repair reads and which moves nothing."""
     from music21 import chord, converter, meter, note as note_module, stream
 
     path = Path(path)
@@ -486,8 +489,15 @@ def read_page(path: Path, name: str | None = None) -> Page:
         resolved = path.resolve(strict=True)
     except OSError as error:
         raise SongModelError(f"MusicXML file cannot be accessed: {path}") from error
-    score = normalizer._prepare_score(
-        lambda: normalizer._parse_musicxml_with_repair(converter, resolved), str(resolved), expand_repeats=False)
+    if positions and b"<!-- imgpos:" in document:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "page.musicxml"  # the XML itself, also when read from an .mxl
+            source.write_text(timing_correction.positioned_text(document.decode("utf-8")), encoding="utf-8")
+            score = normalizer._prepare_score(
+                lambda: normalizer._parse_musicxml_with_repair(converter, source), str(resolved), expand_repeats=False)
+    else:
+        score = normalizer._prepare_score(
+            lambda: normalizer._parse_musicxml_with_repair(converter, resolved), str(resolved), expand_repeats=False)
     parts = tuple(score.parts) or (score,)
     coordinates = normalizer._musicxml_part_coordinates(parts)
 
@@ -644,26 +654,31 @@ def _timing_staves(score: Any) -> list[timing_correction.Staff]:
                 row.elements.append(timing_correction.Element(
                     offset=original - start, duration=exact(element.duration.quarterLength),
                     container=voices[id(container)] if in_voice else 0, pitches=pitches,
-                    voice=normalizer._voice_identifier(element, stream), original=original))
+                    voice=normalizer._voice_identifier(element, stream), original=original,
+                    x=timing_correction.element_x(element)))
             rows.append(row)
         staves.append(timing_correction.Staff(part_index, staff_index, rows))
     return staves
 
 
-def _corrected(page: Page, first_page: bool) -> tuple[list[Fraction], dict[int, Fraction], Fraction]:
-    """The timing fix's measure starts, note starts (by note position) and page length.
+def _corrected(page: Page, first_page: bool, repair: bool = False
+               ) -> tuple[list[Fraction], dict[int, Fraction], dict[int, Fraction], Fraction]:
+    """The timing fix's measure starts, note starts and repaired note lengths (both by note
+    position; a length only where the squash repair changed it) and page length.
 
     Notes map to the layout exactly as `timing_correction.correct_page` maps the normalizer's
     notes, and like there any mismatch raises so the caller keeps the page as read.
     """
-    layout = timing_correction.lay_out(page.staves, first_page)
+    layout = timing_correction.lay_out(page.staves, first_page, repair)
     if len(layout.measures) != len(page.starts):
         raise ValueError(f"the layout has {len(layout.measures)} measures and the page {len(page.starts)}")
-    targets: dict[tuple, list[Fraction]] = {}
-    for (part, staff, pitch, voice, original, duration), starts in layout.starts.items():
+    targets: dict[tuple, list[tuple[Fraction, Fraction]]] = {}
+    for key, starts in layout.starts.items():
+        part, staff, pitch, voice, original, duration = key
         targets.setdefault(timing_correction._key(part, staff, pitch, voice, float(original), float(duration)),
-                           []).extend(starts)
+                           []).extend(zip(starts, layout.durations[key]))
     moved: dict[int, Fraction] = {}
+    lengths: dict[int, Fraction] = {}
     for index, item in enumerate(page.notes):
         if item.grace:
             continue
@@ -671,10 +686,12 @@ def _corrected(page: Page, first_page: bool) -> tuple[list[Fraction], dict[int, 
                                                     item.start, item.duration))
         if not starts:
             raise ValueError(f"note {item.pitch} at beat {item.start:g} has no measure")
-        moved[index] = starts.pop(0)
+        moved[index], length = starts.pop(0)
+        if length != exact(item.duration):
+            lengths[index] = length
     if any(targets.values()):
         raise ValueError("measures hold notes the normalizer did not report")
-    return [new for _, new in layout.measures], moved, layout.length
+    return [new for _, new in layout.measures], moved, lengths, layout.length
 
 
 # --- Play order --------------------------------------------------------------------------------
@@ -769,7 +786,7 @@ def _number(value: Fraction | float) -> float:
 
 
 def interpret(sources: Sequence[Path], *, kind: str = OMR_PAGES, timing_correction_enabled: bool = False,
-              names: Sequence[str] | None = None) -> dict[str, Any]:
+              names: Sequence[str] | None = None, engine: str | None = None) -> dict[str, Any]:
     """The performance document for a song's MusicXML (schema 3).
 
     Positions are quarter notes. A note, pedal, dynamic, hairpin or tempo mark sits at `offset`
@@ -778,6 +795,10 @@ def interpret(sources: Sequence[Path], *, kind: str = OMR_PAGES, timing_correcti
     rounding can make shorter than the bar or, rarely, negative. Playback walks `play_order`,
     advancing by `length_beats` after each measure. `tempos` holds only marks the score prints or
     sounds; with none, the player chooses the tempo. Nothing here depends on playback settings.
+
+    With the timing fix on and `engine` one the squash repair was measured on
+    (`timing_correction.REPAIRED_ENGINES`), the fix also repairs the bars it plays shorter than
+    HOMR decoded them, which can shorten a note's `duration`.
     """
     if kind not in (OMR_PAGES, MUSICXML):
         raise ValueError(f"Unknown song kind {kind!r}")
@@ -786,8 +807,9 @@ def interpret(sources: Sequence[Path], *, kind: str = OMR_PAGES, timing_correcti
     if kind == MUSICXML and len(sources) != 1:
         raise SongModelError("An imported song is one MusicXML file")
     timing = timing_correction_enabled and kind == OMR_PAGES
+    repair = timing and engine in timing_correction.REPAIRED_ENGINES
     labels = list(names) if names is not None else [Path(source).name for source in sources]
-    pages = [read_page(Path(source), label) for source, label in zip(sources, labels)]
+    pages = [read_page(Path(source), label, positions=repair) for source, label in zip(sources, labels)]
     warnings = [warning for page in pages for warning in page.warnings]
 
     measures_out: list[dict[str, Any]] = []
@@ -800,16 +822,17 @@ def interpret(sources: Sequence[Path], *, kind: str = OMR_PAGES, timing_correcti
         first_page = page_number == 0
         starts = page.starts
         note_starts: dict[int, Fraction] = {}
+        note_lengths: dict[int, Fraction] = {}
         total = page.decoded
         timing_state = "off"
         if timing:
             try:
-                starts, note_starts, length = _corrected(page, first_page)
+                starts, note_starts, note_lengths, length = _corrected(page, first_page, repair)
                 total = float(length)
                 timing_state = "corrected"
             except Exception as error:  # noqa: BLE001 - any failure keeps the page as read, as the app does
                 warnings.append(f"{page.name}: timing fix not applied ({type(error).__name__}: {error})")
-                starts, note_starts, timing_state = page.starts, {}, "kept"
+                starts, note_starts, note_lengths, timing_state = page.starts, {}, {}, "kept"
         advance = normalizer._page_advance(normalizer.NormalizedScore(
             notes=(), tempo_changes=(), total_beats=total, part_count=1, staff_count=1,
             measure_beats=page.measure_beats), first_page)
@@ -848,7 +871,8 @@ def interpret(sources: Sequence[Path], *, kind: str = OMR_PAGES, timing_correcti
             notes_out.append({
                 "pitch": item.pitch, "midi": item.midi,
                 "measure": first_measure + min(item.measure, len(starts) - 1),
-                "offset": _number(onset), "duration": item.duration,
+                "offset": _number(onset),
+                "duration": _number(note_lengths[index]) if index in note_lengths else item.duration,
                 "part": item.part, "staff": item.staff, "voice": item.voice,
                 "grace": item.grace, "grace_slash": item.slash if item.grace else False,
                 "tied": item.tied, "articulations": list(item.articulations), "slurs": list(item.slurs),
@@ -1042,8 +1066,10 @@ def _write_atomic(path: Path, data: bytes) -> None:
 
 
 def write_song(sources: Sequence[Path], output: Path, *, kind: str = OMR_PAGES,
-               timing_correction_enabled: bool = False, names: Sequence[str] | None = None) -> dict[str, Any]:
-    performance = interpret(sources, kind=kind, timing_correction_enabled=timing_correction_enabled, names=names)
+               timing_correction_enabled: bool = False, names: Sequence[str] | None = None,
+               engine: str | None = None) -> dict[str, Any]:
+    performance = interpret(sources, kind=kind, timing_correction_enabled=timing_correction_enabled, names=names,
+                            engine=engine)
     output.mkdir(parents=True, exist_ok=True)
     _write_atomic(output / "score.musicxml", combined_musicxml(sources, kind))
     _write_atomic(output / "performance.json", performance_bytes(performance))
@@ -1056,6 +1082,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser.add_argument("--score", type=Path, help="an imported MusicXML or MXL score")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--timing-correction", action="store_true")
+    parser.add_argument("--engine", help="the engine that read the pages; HOMR 566 and 617 get the squash repair")
     parser.add_argument("--resources", action="store_true", help="report time and peak memory on stdout")
     parsed = parser.parse_args(arguments)
     if bool(parsed.score) == bool(parsed.pages):
@@ -1063,7 +1090,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     started = time.perf_counter()
     sources = [parsed.score] if parsed.score else parsed.pages
     kind = MUSICXML if parsed.score else OMR_PAGES
-    performance = write_song(sources, parsed.output, kind=kind, timing_correction_enabled=parsed.timing_correction)
+    performance = write_song(sources, parsed.output, kind=kind, timing_correction_enabled=parsed.timing_correction,
+                             engine=parsed.engine)
     summary: dict[str, Any] = {"output": str(parsed.output), "features": performance["features"],
                                "warnings": len(performance["warnings"])}
     if parsed.resources:

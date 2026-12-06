@@ -154,6 +154,51 @@ class ParityTests(SongModelCase):
                          self.keys((n.start_beat, n.midi_pitch, n.duration_beats) for n in normalize_musicxml(path).notes))
 
 
+def placed(midi: int, duration: int, x: int, *, voice: int = 1) -> str:
+    """A note with HOMR's page-position comment."""
+    return note(midi, duration, voice=voice, extra=f"<!-- imgpos: {x}, 50 -->")
+
+
+# 2/4. Measure 2's upper voice reads an extra quarter: three beats against the lower voice's two.
+# The timing fix plays it two beats long, so its third quarter lands on measure 3's downbeat.
+OVER_READ_PAGE = score(
+    measure(1, placed(60, 2, 40), first=True),
+    measure(2, placed(64, 1, 100) + placed(65, 1, 200) + placed(67, 1, 300) + "<backup><duration>3</duration></backup>"
+            + placed(55, 2, 100, voice=2)),
+    measure(3, placed(62, 2, 400)),
+)
+
+
+class SquashRepairTests(SongModelCase):
+    def notes(self, *, timing: bool, engine: str | None) -> Counter:
+        path = self.write("page-0001.musicxml", OVER_READ_PAGE)
+        performance = song_model.interpret([path], timing_correction_enabled=timing, engine=engine)
+        return self.keys(song_model.sequential_notes(performance))
+
+    def test_the_measured_engines_keep_an_over_read_bar_inside_its_bar_line(self) -> None:
+        cut = self.keys([(0.0, 60, 2.0), (2.0, 64, 1.0), (3.0, 65, 1.0), (4.0, 67, 1.0), (2.0, 55, 2.0), (4.0, 62, 2.0)])
+        repaired = self.keys([(0.0, 60, 2.0), (2.0, 64, 1.0), (3.0, 65, 0.5), (3.5, 67, 0.5), (2.0, 55, 2.0),
+                              (4.0, 62, 2.0)])
+        for engine in ("homr566", "homr617"):
+            with self.subTest(engine=engine):
+                self.assertEqual(self.notes(timing=True, engine=engine), repaired)
+        for engine in (None, "homr480", "homr465", "homr"):
+            with self.subTest(engine=engine):
+                self.assertEqual(self.notes(timing=True, engine=engine), cut)
+
+    def test_without_the_timing_fix_nothing_is_repaired(self) -> None:
+        self.assertEqual(self.notes(timing=False, engine="homr566"), self.notes(timing=False, engine=None))
+
+    def test_page_positions_change_no_note(self) -> None:
+        path = self.write("page.musicxml", OVER_READ_PAGE)
+        plain, positioned = song_model.read_page(path), song_model.read_page(path, positions=True)
+        self.assertEqual(plain.notes, positioned.notes)
+        strip = [[[dataclasses.replace(element, x=None) for element in measure.elements]
+                  for measure in staff.measures] for staff in positioned.staves]
+        self.assertEqual(strip, [[measure.elements for measure in staff.measures] for staff in plain.staves])
+        self.assertEqual([element.x for element in positioned.staves[0].measures[1].elements], [100, 200, 300, 100])
+
+
 class PlayOrderTests(SongModelCase):
     def order(self, measures: list[str]) -> tuple[list[int], list[str]]:
         performance = song_model.interpret([self.write("score.musicxml", score(*measures))], kind=song_model.MUSICXML)

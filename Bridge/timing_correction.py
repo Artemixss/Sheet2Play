@@ -1,6 +1,6 @@
 """HOMR timing correction: re-lay each page's measures where a lost `<backup>` misplaced them.
 
-Shipped behind the app's "Timing fix" setting, off by default. This module is a port of the
+Shipped behind the app's "Timing fix" setting, on by default. This module is a port of the
 frozen research variant `fit+anchor-all-keep3-even-time` (`Research/omr/timing_correct.py`;
 `Research/omr/reports/timing/handoff.md`). On 94 held-out engraved scores, scored once, it
 raised onset F1 over the previous fix (`fit+anchor-holes-keep3`) from 0.606 to 0.680 with
@@ -25,6 +25,19 @@ Notes keep their place inside their measure, and pages are stitched by the bridg
 gives the measure, normally HOMR's page meter, so a real one-off meter change whose voices
 end unevenly and whose time signature HOMR missed is still anchored wrongly.
 
+For HOMR 566 and 617 the song interpreter (`song_model.py`) also repairs the bars the fix plays
+shorter than HOMR decoded them (`repair_bar`), the frozen research method `knee`
+(`Research/omr/squash_repair.py`; `plans/2026-12-06-squash-repair.md`). Without it the notes
+of such a bar that run past the new bar line play on top of the next bar's notes. Only voices
+that run past the bar line change: a voice standing at the same place on the page as a voice
+that fits takes its onsets; else, when one step of the voice is decoded too long and the page
+spacing (`imgpos`) shows which, the excess comes out of that step; else the notes that start on
+or past the bar line move back into the room after the last note that starts inside it. Bar
+lengths and pitches never change. On the development scores it left no note on the next bar
+(566: 370 before, 617: 271) and fewer notes late; on 30 held-out scores, scored once, the
+mean distance from the true onset fell from 0.74 to 0.45 quarters (566) and 0.38 to 0.22
+(617), while onset F1 fell by 0.0002 (566, 0.7882 to 0.7880) and 0.0003 (617).
+
 Run in place of `bridge.py`, with the same arguments. It changes only the normalized pages
 of the HOMR engines; any other engine runs unchanged. This file is not one of the pinned
 HOMR 465 bridge files: the app keys corrected results by this file's SHA-256 instead.
@@ -32,6 +45,8 @@ HOMR 465 bridge files: the app keys corrected results by this file's SHA-256 ins
 
 from __future__ import annotations
 
+import re
+import statistics
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
@@ -41,6 +56,10 @@ from typing import Sequence
 
 KEEP_RECURRING = 3  # hole-free measures sharing a decoded length that mark it as a real meter
 HOMR_ENGINES = {"homr", "homr465", "homr480"}
+REPAIRED_ENGINES = {"homr566", "homr617"}  # the engines `repair_bar` was measured on
+MATCH = 12  # px: notes this close on the page sound together
+SAME = Fraction(1, 4)  # a page distance within a quarter of a value's typical distance reads as that value
+IMGPOS = re.compile(r"<note>((?:(?!</note>).)*?)<!-- imgpos: (\d+), (\d+) -->", re.DOTALL)
 
 
 def exact(value: float) -> Fraction:
@@ -56,6 +75,22 @@ class Element:
     pitches: tuple[int, ...]  # empty for a rest
     voice: str
     original: Fraction  # music21's start within the page, as the normalizer reports it
+    x: int | None = None  # page position of the notehead (`imgpos`), when read with positions
+
+
+def positioned_text(text: str) -> str:
+    """A HOMR page with each note's `imgpos` comment copied into its `default-x`, which music21
+    keeps as `style.absoluteX` and which changes no timing."""
+    return IMGPOS.sub(lambda match: f'<note default-x="{match.group(2)}">{match.group(1)}', text)
+
+
+def element_x(element) -> int | None:
+    """The leftmost page position among a note's or chord's noteheads."""
+    from music21 import chord
+
+    members = element.notes if isinstance(element, chord.Chord) else (element,)
+    xs =[member.style.absoluteX for member in members if isinstance(member.style.absoluteX, (int, float))]
+    return int(min(xs)) if xs else None
 
 
 @dataclass
@@ -164,6 +199,168 @@ def evenly_ended(measures: list[PageMeasure], offsets: list[list[Fraction]]) -> 
     return len(ends) == 1
 
 
+@dataclass(frozen=True)
+class Item:
+    """One note, chord or rest of a bar, all staves of a part together, as `repair_bar` sees it."""
+    voice: tuple[int, int]  # (staff, container)
+    offset: Fraction  # within the bar, after the fit
+    duration: Fraction
+    x: int | None  # page position of the notehead
+    pitched: bool
+
+
+def fits(voice: list[Item], decoded: Fraction, length: Fraction) -> bool:
+    """Whether a voice fits a bar played at `length`: its notes end by then, except one tied over
+    the bar line (it runs past the decoded bar), which only has to start before it."""
+    return all(item.offset < length if item.offset + item.duration > decoded else item.offset + item.duration <= length
+               for item in voice)
+
+
+def voice_end(voice: list[Item], decoded: Fraction) -> Fraction:
+    """Where a voice's written notes end. A voice with a note tied over the bar line is taken to
+    fill the decoded bar, since where the tied note's first part ends is not known."""
+    if any(item.offset + item.duration > decoded for item in voice):
+        return decoded
+    return max(item.offset + item.duration for item in voice)
+
+
+def through(points: list[tuple[Fraction, Fraction]], value: Fraction) -> Fraction:
+    """The piecewise-linear map through `points` (increasing in both coordinates) at `value`;
+    past the last point it keeps the value's distance from it."""
+    for (left, low), (right, high) in zip(points, points[1:]):
+        if value <= right:
+            return low + (high - low) * (value - left) / (right - left)
+    return points[-1][1] + value - points[-1][0]
+
+
+def anchors(voice: list[Item], trusted: list[Item], end: Fraction, length: Fraction) -> list[tuple[Fraction, Fraction]]:
+    """Points (decoded onset, onset to play) for an over-long voice, from 0 to (end, length).
+
+    A note of the voice that stands within `MATCH` of a trusted note on the page takes the
+    nearest such note's onset; a note whose nearest neighbours disagree takes none. Points that
+    would put the voice's notes out of order are dropped, keeping the most. The voice starts at
+    0 unless its first note found a point of its own.
+    """
+    targets: dict[Fraction, set[Fraction]] = defaultdict(set)
+    for item in voice:
+        if not item.pitched or item.x is None:
+            continue
+        near = [(abs(item.x - other.x), other.offset) for other in trusted
+                if other.pitched and other.x is not None and abs(item.x - other.x) <= MATCH and other.offset < length]
+        if near:
+            best = min(distance for distance, _ in near)
+            targets[item.offset] |= {onset for distance, onset in near if distance == best}
+    found = sorted((offset, onsets.pop()) for offset, onsets in targets.items() if len(onsets) == 1 and offset < end)
+    if not found or found[0][0] > 0:
+        found.insert(0, (Fraction(0), Fraction(0)))
+    candidates = found + [(end, length)]
+    # The longest chain increasing in both coordinates that keeps the first and the last point.
+    best_chain: list[int] = [1] * len(candidates)
+    back: list[int | None] = [None] * len(candidates)
+    for index in range(1, len(candidates)):
+        best_chain[index] = 0
+        for before in range(index):
+            if best_chain[before] and candidates[before][0] < candidates[index][0] \
+                    and candidates[before][1] < candidates[index][1] and best_chain[before] + 1 > best_chain[index]:
+                best_chain[index], back[index] = best_chain[before] + 1, before
+    chain, position = [], len(candidates) - 1
+    while position is not None:
+        chain.append(candidates[position])
+        position = back[position]
+    chain.reverse()
+    if chain[0] != candidates[0]:  # the first point could not lead to the end: fall back to the voice's span
+        return [(Fraction(0), Fraction(0)), (end, length)]
+    return chain
+
+
+def gaps(voice: list[Item]) -> list[tuple[Fraction, Fraction, int | None]]:
+    """(start, decoded length, page distance) of each step between a voice's successive onsets of
+    pitched notes, the distance taken between their leftmost noteheads."""
+    found: dict[Fraction, list[int]] = defaultdict(list)
+    for item in voice:
+        if item.pitched and item.x is not None:
+            found[item.offset].append(item.x)
+        elif item.pitched:
+            found.setdefault(item.offset, [])
+    columns = [(onset, min(xs) if xs else None) for onset, xs in sorted(found.items())]
+    return [(start, stop - start, right - left if left is not None and right is not None else None)
+            for (start, left), (stop, right) in zip(columns, columns[1:])]
+
+
+def knee(voice: list[Item], reference: list[tuple[Fraction, int]], end: Fraction,
+         length: Fraction) -> list[tuple[Fraction, Fraction]] | None:
+    """Points that take a voice's whole excess out of one step between onsets, or None.
+
+    A step qualifies when it is longer than the excess and its page distance reads as the
+    value it would have without it: within `SAME` of the typical distance of that value among
+    the bar's other steps (`reference`, as (value, distance), this voice's included), and
+    closer to it than to the typical distance of its decoded value, if the bar has that too.
+    Of several, the closest reading wins. Notes before the step stay, notes after it move back
+    by the excess.
+    """
+    excess = end - length
+    best = None
+    for start, span, distance in gaps(voice):
+        if span <= excess or distance is None or distance <= 0:
+            continue
+        peers = [other for value, other in reference if value == span - excess]
+        if not peers:
+            continue
+        typical = Fraction(statistics.median(peers))
+        deviation = abs(distance - typical) / typical
+        rivals = [other for value, other in reference if value == span]
+        rivals.remove(distance)  # the step itself
+        if deviation > SAME or (rivals and abs(distance - Fraction(statistics.median(rivals))) <= abs(distance - typical)):
+            continue
+        if best is None or deviation < best[0]:
+            best = (deviation, start, span)
+    if best is None:
+        return None
+    _, start, span = best
+    return [(Fraction(0), Fraction(0))] + ([(start, start)] if start > 0 else []) + \
+        [(start + span, start + span - excess), (end, length)]
+
+
+def tail(voice: list[Item], end: Fraction, length: Fraction) -> list[tuple[Fraction, Fraction]]:
+    """Points that move only the notes starting on or past the bar line, into the room after the
+    last note that starts inside it."""
+    inside = max((item.offset for item in voice if item.pitched and item.offset < length), default=Fraction(0))
+    return [(Fraction(0), Fraction(0))] + ([(inside, inside)] if inside > 0 else []) + [(end, length)]
+
+
+def repair_bar(items: list[Item], decoded: Fraction, length: Fraction) -> list[tuple[Fraction, Fraction]]:
+    """The (offset, duration) to play for every item of one bar decoded `decoded` long and played
+    `length` long. Only the voices that do not fit `length` change, each on its own: from a voice
+    that fits (`anchors`), else from one over-read step (`knee`), else by moving its tail (`tail`).
+    """
+    out = [(item.offset, item.duration) for item in items]
+    if not 0 < length < decoded:
+        return out
+    voices: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for index, item in enumerate(items):
+        voices[item.voice].append(index)
+    fitting = {key for key, members in voices.items() if fits([items[index] for index in members], decoded, length)}
+    trusted = [items[index] for key in fitting for index in voices[key] if items[index].pitched]
+    reference = [(value, distance) for members in voices.values()
+                 for _, value, distance in gaps([items[index] for index in members])
+                 if distance is not None and distance > 0]
+    for key, members in voices.items():
+        if key in fitting:
+            continue
+        own = [items[index] for index in members]
+        end = voice_end(own, decoded)
+        points = anchors(own, trusted, end, length)
+        if points == [(Fraction(0), Fraction(0)), (end, length)]:
+            points = knee(own, reference, end, length) or tail(own, end, length)
+        for index in members:
+            item = items[index]
+            start = through(points, item.offset)
+            finish = item.offset + item.duration
+            stop = through(points, min(finish, end)) + max(Fraction(0), finish - end)
+            out[index] = (start, stop - start)
+    return out
+
+
 @dataclass
 class Layout:
     starts: dict[tuple, list[Fraction]]  # (part, staff, midi, voice, original, duration) -> new starts
@@ -171,14 +368,16 @@ class Layout:
     length: Fraction
     fitted: int = 0
     anchored: int = 0
+    durations: dict[tuple, list[Fraction]] = field(default_factory=dict)  # as `starts`, when repaired
+    repaired: int = 0  # bars with a voice re-timed
 
 
-def lay_out(staves: list[Staff], first_page: bool) -> Layout:
+def lay_out(staves: list[Staff], first_page: bool, repair: bool = False) -> Layout:
     """The corrected start of every note on one page, and the page's corrected length."""
     by_part: dict[int, list[Staff]] = defaultdict(list)
     for staff in staves:
         by_part[staff.part].append(staff)
-    layout = Layout(starts=defaultdict(list), measures=[], length=Fraction(0))
+    layout = Layout(starts=defaultdict(list), measures=[], length=Fraction(0), durations=defaultdict(list))
     for part, part_staves in by_part.items():
         count = max(len(staff.measures) for staff in part_staves)
         present = [[staff.measures[index] for staff in part_staves if index < len(staff.measures)]
@@ -215,11 +414,23 @@ def lay_out(staves: list[Staff], first_page: bool) -> Layout:
         starts = [sum(chosen[:index], Fraction(0)) for index in range(count)]
         layout.length = max(layout.length, sum(chosen, Fraction(0)))
         for index, measures in enumerate(present):
-            for staff, measure, measure_offsets in zip(part_staves, measures, offsets[index]):
-                for element, offset in zip(measure.elements, measure_offsets):
+            placed = [(offset, element.duration) for measure, measure_offsets in zip(measures, offsets[index])
+                      for element, offset in zip(measure.elements, measure_offsets)]
+            if repair:
+                items = [Item((number, element.container), offset, element.duration, element.x, bool(element.pitches))
+                         for number, (measure, measure_offsets) in enumerate(zip(measures, offsets[index]))
+                         for element, offset in zip(measure.elements, measure_offsets)]
+                repaired = repair_bar(items, lengths[index], chosen[index])
+                layout.repaired += int(repaired != placed)
+                placed = repaired
+            timed = iter(placed)
+            for staff, measure in zip(part_staves, measures):
+                for element in measure.elements:
+                    offset, duration = next(timed)
                     for pitch in element.pitches:
-                        layout.starts[(staff.part, staff.staff, pitch, element.voice, element.original,
-                                       element.duration)].append(starts[index] + offset)
+                        key = (staff.part, staff.staff, pitch, element.voice, element.original, element.duration)
+                        layout.starts[key].append(starts[index] + offset)
+                        layout.durations[key].append(duration)
             if part == min(by_part):
                 layout.measures.append((measures[0].start, starts[index]))
     return layout
